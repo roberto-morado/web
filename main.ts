@@ -23,6 +23,7 @@ const SITE = {
     "Professional web design and development for businesses that take their presence seriously.",
   url: "web.twowitnessproject.org",
   ministryUrl: "https://twowitnessproject.org",
+  email: "web@twowitnessproject.org",
 } as const;
 
 // Neutral scheme — warm off-white, deep brown, earthy accent
@@ -77,6 +78,8 @@ const buildStyles = (): string => `
     margin: 0 auto;
     padding: 0 24px;
   }
+  /* Navbar container must pass height down so navbar__inner can center with align-items */
+  .navbar .container { height: 100%; }
 
   /* ---- Buttons ---- */
   .btn {
@@ -396,6 +399,51 @@ const buildStyles = (): string => `
   .ask__title { font-weight: 700; margin-bottom: 4px; }
   .ask__body { font-size: 0.95rem; color: var(--muted); line-height: 1.65; }
 
+  /* ---- Contact ---- */
+  .contact-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 1.5);
+    padding: 72px 64px;
+    text-align: center;
+    max-width: 680px;
+    margin: 0 auto;
+  }
+  .contact-card .section__eyebrow { display: block; }
+  .contact-card__title {
+    font-size: clamp(2rem, 4vw, 2.75rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 16px;
+  }
+  .contact-card__body {
+    font-size: 1.05rem;
+    color: var(--muted);
+    line-height: 1.75;
+    margin-bottom: 40px;
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .contact-card__email {
+    display: inline-block;
+    font-size: clamp(1.1rem, 2.5vw, 1.35rem);
+    font-weight: 700;
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 4px;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .contact-card__email:hover {
+    color: var(--accent-dark);
+    border-color: var(--accent);
+  }
+
+  @media (max-width: 520px) {
+    .contact-card { padding: 40px 24px; }
+  }
+
   /* ---- Footer ---- */
   .footer {
     background: var(--text);
@@ -509,6 +557,7 @@ const buildNavbar = (): string => `
           <li><a href="#services">Services</a></li>
           <li><a href="#pricing">Pricing</a></li>
           <li><a href="#guidelines">Guidelines</a></li>
+          <li><a href="#contact">Contact</a></li>
         </ul>
 
         <a href="#contact" class="btn btn--primary navbar__cta">Get Started</a>
@@ -777,7 +826,7 @@ const buildProactiveOffers = (): string => `
 `;
 
 const buildWhatWeAsk = (): string => `
-  <section class="section section--alt" id="contact" aria-labelledby="ask-title">
+  <section class="section section--alt" id="working-together" aria-labelledby="ask-title">
     <div class="container">
       <p class="section__eyebrow">Working Together</p>
       <h2 class="section__title" id="ask-title">What we ask of you.</h2>
@@ -825,6 +874,26 @@ const buildWhatWeAsk = (): string => `
   </section>
 `;
 
+const buildContact = (): string => `
+  <section class="section" id="contact" aria-labelledby="contact-title">
+    <div class="container">
+      <div class="contact-card">
+        <p class="section__eyebrow">Get in Touch</p>
+        <h2 class="contact-card__title" id="contact-title">
+          Ready to get started?
+        </h2>
+        <p class="contact-card__body">
+          Whether you have a project in mind, want a custom quote, or simply have
+          questions — reach out. We read every message and respond personally.
+        </p>
+        <a href="mailto:${SITE.email}" class="contact-card__email">
+          ${SITE.email}
+        </a>
+      </div>
+    </div>
+  </section>
+`;
+
 const buildFooter = (year: number): string => `
   <footer class="footer" role="contentinfo">
     <div class="container">
@@ -840,6 +909,7 @@ const buildFooter = (year: number): string => `
             <a href="#services">Services</a>
             <a href="#pricing">Pricing</a>
             <a href="#guidelines">Guidelines</a>
+            <a href="#contact">Contact</a>
             <a href="${SITE.ministryUrl}" target="_blank" rel="noopener noreferrer">Ministry</a>
           </nav>
           <p class="footer__copy">© ${year} Two Witness Project. All rights reserved.</p>
@@ -879,6 +949,7 @@ const buildPage = (): string => {
     ${buildOwnership()}
     ${buildProactiveOffers()}
     ${buildWhatWeAsk()}
+    ${buildContact()}
   </main>
 
   ${buildFooter(currentYear)}
