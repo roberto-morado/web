@@ -1,127 +1,126 @@
 /**
- * Two Witness Project — Web Services
- * Served at: web.twowitnessproject.org
+ * Generic Plumbing Business Website — Single-file Deno SSR
  *
- * Scheme  : Neutral (#F8F1E9 bg · #3F2E1E text · #8D6F47 accent)
+ * ┌──────────────────────────────────────────────────────────────────────┐
+ * │  To deploy this site for a different business, update BUSINESS       │
+ * │  below. That is the only section you need to change.                 │
+ * └──────────────────────────────────────────────────────────────────────┘
+ *
+ * Scheme  : Professional Navy  (#0F172A · #1D4ED8 · #FFFFFF)
  * Stack   : Deno HTTP server · plain HTML/CSS · single-file SSR
- * Patterns: Section-builder composition, Single-responsibility handlers
+ * Images  : Unsplash — hotlinking permitted, no local files needed
+ * Patterns: Section-builder composition, single-responsibility handler
  */
 
 // =============================================================================
-// Configuration
+// Business — update this to redeploy for any plumbing client
 // =============================================================================
 
-const SERVER_CONFIG = {
-  port: 8000,
-  hostname: "0.0.0.0",
+/** Change these values. No other edits are needed to rebrand the site. */
+const BUSINESS = {
+  name:        "Provo Plumbing Drain Services",
+  phone:       "(801) 555-0100",
+  phoneHref:   "tel:+18015550100",
+  email:       "info@provoplumbing.com",
+  area:        "Provo & Utah County",
+  yearsActive: "15+",
+  tagline:     "Fast. Reliable. Done Right.",
 } as const;
 
-const SITE = {
-  name: "Two Witness Project",
-  tagline: "Web Services",
-  description:
-    "Professional web design and development for businesses that take their presence seriously.",
-  url: "web.twowitnessproject.org",
-  ministryUrl: "https://twowitnessproject.org",
-  email: "web@twowitnessproject.org",
+// =============================================================================
+// Images — hotlinked from Unsplash, no download or local storage required
+// =============================================================================
+
+const IMAGES = {
+  // Landscape — used as full-bleed hero background
+  hero: "https://images.unsplash.com/photo-1676210134188-4c05dd172f89?q=80&w=1548&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+  // Portrait — used in the about/split section
+  about: "https://images.unsplash.com/photo-1676210133055-eab6ef033ce3?q=80&w=882&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
 } as const;
 
-// Neutral scheme — warm off-white, deep brown, earthy accent
+// =============================================================================
+// Server & palette
+// =============================================================================
+
+const SERVER_CONFIG = { port: 8000, hostname: "0.0.0.0" } as const;
+
+// Professional Navy palette
 const PALETTE = {
-  bg: "#F8F1E9",
-  text: "#3F2E1E",
-  accent: "#8D6F47",
-  accentDark: "#7A5F3A",
-  placeholder: "#EDE0D4",
-  white: "#FFFFFF",
-  muted: "#7A6555",
-  border: "#D4C4B4",
+  bg:          "#FFFFFF",
+  bgAlt:       "#F1F5F9",
+  text:        "#0F172A",
+  accent:      "#1D4ED8",
+  accentHover: "#1E40AF",
+  muted:       "#475569",
+  border:      "#CBD5E1",
+  navy:        "#0F172A",
+  navyDark:    "#020617",
+  white:       "#FFFFFF",
+  blue400:     "#60A5FA",
+  gold:        "#F59E0B",
 } as const;
 
 // =============================================================================
-// Styles — single source of truth for the Neutral scheme
+// Styles
 // =============================================================================
 
 const buildStyles = (): string => `
   /* ---- Reset ---- */
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-  /* ---- Design tokens ---- */
+  /* ---- Tokens ---- */
   :root {
     --bg:           ${PALETTE.bg};
+    --bg-alt:       ${PALETTE.bgAlt};
     --text:         ${PALETTE.text};
     --accent:       ${PALETTE.accent};
-    --accent-dark:  ${PALETTE.accentDark};
-    --placeholder:  ${PALETTE.placeholder};
-    --white:        ${PALETTE.white};
+    --accent-hover: ${PALETTE.accentHover};
     --muted:        ${PALETTE.muted};
     --border:       ${PALETTE.border};
+    --navy:         ${PALETTE.navy};
+    --navy-dark:    ${PALETTE.navyDark};
+    --white:        ${PALETTE.white};
+    --blue-400:     ${PALETTE.blue400};
+    --gold:         ${PALETTE.gold};
     --font:         system-ui, -apple-system, Arial, sans-serif;
-    --navbar-h:     80px;
+    --navbar-h:     72px;
     --max-w:        1200px;
-    --radius:       6px;
-    --section-pad:  88px;
+    --radius:       8px;
+    --section-pad:  96px;
   }
 
   /* ---- Base ---- */
   html { scroll-behavior: smooth; }
-  body {
-    font-family: var(--font);
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.6;
-  }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.6; }
+  img { display: block; max-width: 100%; }
 
   /* ---- Layout ---- */
-  .container {
-    max-width: var(--max-w);
-    margin: 0 auto;
-    padding: 0 24px;
-  }
-  /* Navbar container must pass height down so navbar__inner can center with align-items */
+  .container { max-width: var(--max-w); margin: 0 auto; padding: 0 24px; }
   .navbar .container { height: 100%; }
 
   /* ---- Buttons ---- */
   .btn {
     display: inline-block;
-    padding: 12px 26px;
+    padding: 14px 30px;
     border-radius: var(--radius);
-    font-weight: 600;
-    font-size: 0.95rem;
-    cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    font-weight: 700;
+    font-size: 1rem;
     text-decoration: none;
     border: 2px solid transparent;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s;
     line-height: 1;
   }
-  .btn:hover {
-    transform: scale(1.03);
-    box-shadow: 0 6px 20px rgba(141, 111, 71, 0.28);
-  }
-  .btn--primary {
-    background: var(--accent);
-    color: var(--white);
-    border-color: var(--accent);
-  }
-  .btn--outline {
-    background: transparent;
-    color: var(--accent);
-    border-color: var(--accent);
-  }
-  .btn--outline:hover {
-    background: var(--accent);
-    color: var(--white);
-  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn--primary { background: var(--accent); color: var(--white); border-color: var(--accent); }
+  .btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn--ghost { background: transparent; color: var(--white); border-color: rgba(255,255,255,0.5); }
+  .btn--ghost:hover { background: rgba(255,255,255,0.12); border-color: var(--white); }
+  .btn--outline { background: transparent; color: var(--accent); border-color: var(--accent); }
+  .btn--outline:hover { background: var(--accent); color: var(--white); }
 
   /* ---- Navbar ---- */
-  .navbar {
-    height: var(--navbar-h);
-    background: var(--bg);
-    border-bottom: 1px solid var(--border);
-    position: sticky;
-    top: 0;
-    z-index: 100;
-  }
+  .navbar { height: var(--navbar-h); background: var(--navy); position: sticky; top: 0; z-index: 100; }
   .navbar__inner {
     display: flex;
     align-items: center;
@@ -131,28 +130,45 @@ const buildStyles = (): string => `
   }
   .navbar__logo {
     font-weight: 800;
-    font-size: 1rem;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    color: var(--text);
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+    color: var(--white);
     text-decoration: none;
     white-space: nowrap;
     flex-shrink: 0;
   }
-  .navbar__logo span { color: var(--accent); }
-  .navbar__nav {
-    display: flex;
-    gap: 32px;
-    list-style: none;
-  }
+  .navbar__logo span { color: var(--blue-400); }
+  .navbar__nav { display: flex; gap: 28px; list-style: none; }
   .navbar__nav a {
     text-decoration: none;
-    color: var(--text);
+    color: rgba(255,255,255,0.70);
     font-size: 0.9rem;
     font-weight: 500;
     transition: color 0.2s;
   }
-  .navbar__nav a:hover { color: var(--accent); }
+  .navbar__nav a:hover { color: var(--white); }
+  .navbar__phone {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: var(--white);
+    font-weight: 700;
+    font-size: 0.95rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .navbar__phone-icon {
+    width: 32px;
+    height: 32px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    flex-shrink: 0;
+  }
   .navbar__toggle {
     display: none;
     flex-direction: column;
@@ -162,85 +178,103 @@ const buildStyles = (): string => `
     border: none;
     padding: 4px;
   }
-  .navbar__toggle span {
-    display: block;
-    width: 24px;
-    height: 2px;
-    background: var(--text);
-    border-radius: 2px;
-    transition: opacity 0.2s;
-  }
+  .navbar__toggle span { display: block; width: 24px; height: 2px; background: var(--white); border-radius: 2px; }
 
   /* ---- Hero ---- */
-  .hero { padding: 100px 0 80px; }
-  .hero__inner {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 64px;
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100svh;
+    display: flex;
     align-items: center;
+    overflow: hidden;
+  }
+  .hero__bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    z-index: 0;
+  }
+  .hero__overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      108deg,
+      rgba(15, 23, 42, 0.93) 0%,
+      rgba(15, 23, 42, 0.72) 52%,
+      rgba(15, 23, 42, 0.38) 100%
+    );
+    z-index: 1;
+  }
+  .hero__content {
+    position: relative;
+    z-index: 2;
+    padding: 80px 0;
+    max-width: 620px;
+  }
+  .hero__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--blue-400);
+    margin-bottom: 22px;
+    background: rgba(96, 165, 250, 0.12);
+    border: 1px solid rgba(96, 165, 250, 0.25);
+    padding: 6px 14px;
+    border-radius: 100px;
   }
   .hero__headline {
-    font-size: clamp(2.8rem, 5vw, 3.75rem);
+    font-size: clamp(2.4rem, 5vw, 4rem);
     font-weight: 800;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    color: var(--white);
     margin-bottom: 20px;
   }
   .hero__subtext {
-    font-size: 1.1rem;
-    color: var(--muted);
-    margin-bottom: 36px;
-    max-width: 480px;
+    font-size: 1.15rem;
+    color: rgba(255, 255, 255, 0.70);
+    margin-bottom: 40px;
+    max-width: 460px;
     line-height: 1.75;
   }
-  .hero__actions { display: flex; gap: 14px; flex-wrap: wrap; }
-  .hero__image {
-    aspect-ratio: 4 / 5;
-    background: var(--placeholder);
-    border-radius: calc(var(--radius) * 1.5);
-    border: 1px solid var(--border);
+  .hero__actions { display: flex; gap: 16px; flex-wrap: wrap; }
+
+  /* ---- Trust bar ---- */
+  .trust-bar {
+    background: var(--navy);
+    padding: 44px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .trust-bar__grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .trust-item {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: 40px 36px;
     text-align: center;
-    gap: 0;
+    padding: 0 24px;
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
   }
-  .hero__quote-mark {
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 5rem;
-    line-height: 0.8;
-    color: var(--accent);
-    opacity: 0.2;
-    margin-bottom: 20px;
-    user-select: none;
+  .trust-item:last-child { border-right: none; }
+  .trust-item__value {
+    font-size: 2rem;
+    font-weight: 800;
+    color: var(--blue-400);
+    line-height: 1;
+    margin-bottom: 6px;
   }
-  .hero__quote-text {
-    font-size: 1rem;
-    font-style: italic;
-    line-height: 1.8;
-    color: var(--text);
-    margin-bottom: 24px;
-  }
-  .hero__quote-rule {
-    width: 32px;
-    height: 2px;
-    background: var(--accent);
-    opacity: 0.4;
-    margin: 0 auto 16px;
-  }
-  .hero__quote-ref {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--accent);
-  }
+  .trust-item__label { font-size: 0.83rem; color: rgba(255, 255, 255, 0.55); line-height: 1.4; }
 
   /* ---- Section base ---- */
   .section { padding: var(--section-pad) 0; }
-  .section--alt { background: var(--placeholder); }
+  .section--alt { background: var(--bg-alt); }
   .section__eyebrow {
     font-size: 0.75rem;
     font-weight: 700;
@@ -250,318 +284,256 @@ const buildStyles = (): string => `
     margin-bottom: 12px;
   }
   .section__title {
-    font-size: clamp(1.8rem, 3vw, 2.25rem);
+    font-size: clamp(1.8rem, 3vw, 2.5rem);
     font-weight: 800;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
     margin-bottom: 16px;
+    line-height: 1.15;
   }
-  .section__body {
-    font-size: 1.05rem;
-    color: var(--muted);
-    max-width: 640px;
-    line-height: 1.75;
-  }
-  .section__body + .section__body { margin-top: 16px; }
+  .section__body { font-size: 1.05rem; color: var(--muted); max-width: 560px; line-height: 1.75; }
 
-  /* ---- Service cards ---- */
-  .cards {
+  /* ---- Services grid ---- */
+  .services-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 32px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
     margin-top: 52px;
   }
-  .card {
+  .service-card {
     background: var(--white);
-    border-radius: calc(var(--radius) * 1.5);
-    padding: 44px;
     border: 1px solid var(--border);
+    border-top: 3px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 36px 32px;
+    transition: box-shadow 0.2s, transform 0.2s;
   }
-  .card__eyebrow {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
+  .service-card:hover { box-shadow: 0 8px 32px rgba(15, 23, 42, 0.10); transform: translateY(-2px); }
+  .service-card__num {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--accent);
-    margin-bottom: 8px;
+    opacity: 0.45;
+    margin-bottom: 16px;
   }
-  .card__title {
-    font-size: 1.5rem;
-    font-weight: 800;
-    margin-bottom: 6px;
-  }
-  .card__subtitle {
-    font-size: 0.9rem;
-    color: var(--muted);
-    margin-bottom: 28px;
-    line-height: 1.6;
-  }
-  .card__table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-  .card__table td {
-    padding: 11px 0;
-    border-bottom: 1px solid var(--placeholder);
-    font-size: 0.9rem;
-    vertical-align: top;
-  }
-  .card__table td:first-child { color: var(--muted); width: 44%; }
-  .card__table tr:last-child td { border-bottom: none; }
-  .card__note {
-    font-size: 0.9rem;
-    color: var(--muted);
-    line-height: 1.7;
-    border-top: 1px solid var(--placeholder);
-    padding-top: 20px;
-  }
+  .service-card__title { font-size: 1.1rem; font-weight: 700; margin-bottom: 10px; }
+  .service-card__body { font-size: 0.9rem; color: var(--muted); line-height: 1.65; }
 
-  /* ---- Cancellation notice ---- */
-  .cancellation {
-    margin-top: 16px;
-    padding: 16px 20px;
-    background: var(--placeholder);
-    border-radius: var(--radius);
-    font-size: 0.88rem;
-    color: var(--muted);
-    line-height: 1.65;
-  }
-  .cancellation strong { color: var(--text); }
-
-  /* ---- Process steps ---- */
-  .steps {
+  /* ---- About split ---- */
+  .about-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 32px;
+    grid-template-columns: 1fr 1fr;
+    gap: 72px;
+    align-items: center;
+  }
+  .about-img-wrap {
+    border-radius: calc(var(--radius) * 1.5);
+    overflow: hidden;
+    aspect-ratio: 4 / 5;
+  }
+  .about-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
+  .about-list { list-style: none; display: flex; flex-direction: column; gap: 14px; margin-top: 28px; }
+  .about-list li {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .about-list__check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    background: var(--accent);
+    border-radius: 50%;
+    color: var(--white);
+    font-size: 0.65rem;
+    font-weight: 800;
+    margin-top: 1px;
+  }
+
+  /* ---- Testimonials ---- */
+  .testimonials-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
     margin-top: 52px;
   }
-  .step__num {
-    font-size: 2.5rem;
-    font-weight: 800;
-    color: var(--accent);
-    opacity: 0.3;
-    line-height: 1;
-    margin-bottom: 14px;
-  }
-  .step__title { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
-  .step__body { font-size: 0.9rem; color: var(--muted); line-height: 1.65; }
-
-  /* ---- Pricing callout ---- */
-  .pricing-callout {
+  .testimonial {
     background: var(--white);
     border: 1px solid var(--border);
-    border-radius: calc(var(--radius) * 1.5);
-    padding: 48px;
-    margin-top: 52px;
+    border-radius: var(--radius);
+    padding: 32px;
+  }
+  .testimonial__stars { color: var(--gold); font-size: 1rem; letter-spacing: 3px; margin-bottom: 16px; }
+  .testimonial__text {
+    font-size: 0.95rem;
+    line-height: 1.72;
+    color: var(--muted);
+    margin-bottom: 24px;
+    font-style: italic;
+  }
+  .testimonial__author { font-weight: 700; font-size: 0.9rem; }
+  .testimonial__location { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+
+  /* ---- Contact CTA ---- */
+  .contact-cta { background: var(--navy); padding: var(--section-pad) 0; }
+  .contact-cta__inner {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 48px;
   }
-  .pricing-callout__main { flex: 1; }
-  .pricing-callout__headline {
-    font-size: 2rem;
+  .contact-cta__eyebrow {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--blue-400);
+    margin-bottom: 12px;
+  }
+  .contact-cta__title {
+    font-size: clamp(1.8rem, 3vw, 2.75rem);
     font-weight: 800;
-    margin: 8px 0 12px;
+    color: var(--white);
+    letter-spacing: -0.02em;
+    line-height: 1.12;
+    margin-bottom: 12px;
+  }
+  .contact-cta__sub { font-size: 1rem; color: rgba(255, 255, 255, 0.50); line-height: 1.7; max-width: 420px; }
+  .contact-cta__right { flex-shrink: 0; text-align: right; }
+  .contact-cta__phone {
+    display: block;
+    font-size: clamp(1.6rem, 3vw, 2.25rem);
+    font-weight: 800;
+    color: var(--blue-400);
+    text-decoration: none;
+    margin-bottom: 6px;
+    transition: color 0.2s;
+    white-space: nowrap;
     letter-spacing: -0.01em;
   }
-  .pricing-callout__note { font-size: 0.9rem; color: var(--muted); line-height: 1.7; }
-
-  /* ---- Ownership table ---- */
-  .ownership-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 52px;
-    font-size: 0.95rem;
-  }
-  .ownership-table th,
-  .ownership-table td {
-    padding: 16px 24px;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
-  }
-  .ownership-table th {
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--accent);
-    background: var(--placeholder);
-  }
-  .ownership-table td:first-child { font-weight: 600; }
-  .ownership-table tr:last-child td { border-bottom: none; }
-
-  /* ---- Proactive offers ---- */
-  .proactive-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 64px;
-    align-items: start;
-    margin-top: 52px;
-  }
-  .proactive-list { list-style: none; display: flex; flex-direction: column; gap: 16px; }
-  .proactive-list li {
-    display: flex;
-    gap: 14px;
-    font-size: 0.95rem;
-    color: var(--muted);
-    line-height: 1.65;
-  }
-  .proactive-list li::before {
-    content: "→";
-    color: var(--accent);
-    font-weight: 700;
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
-
-  /* ---- What We Ask ---- */
-  .asks { display: flex; flex-direction: column; gap: 0; margin-top: 52px; }
-  .ask {
-    display: flex;
-    gap: 24px;
-    padding: 28px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .ask:first-child { border-top: 1px solid var(--border); }
-  .ask__icon {
-    width: 40px;
-    height: 40px;
-    background: var(--placeholder);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.9rem;
-    flex-shrink: 0;
-    color: var(--accent);
-    font-weight: 700;
-  }
-  .ask__title { font-weight: 700; margin-bottom: 4px; }
-  .ask__body { font-size: 0.95rem; color: var(--muted); line-height: 1.65; }
-
-  /* ---- Contact ---- */
-  .contact-card {
-    background: var(--white);
-    border: 1px solid var(--border);
-    border-radius: calc(var(--radius) * 1.5);
-    padding: 72px 64px;
-    text-align: center;
-    max-width: 680px;
-    margin: 0 auto;
-  }
-  .contact-card .section__eyebrow { display: block; }
-  .contact-card__title {
-    font-size: clamp(2rem, 4vw, 2.75rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    margin-bottom: 16px;
-  }
-  .contact-card__body {
-    font-size: 1.05rem;
-    color: var(--muted);
-    line-height: 1.75;
-    margin-bottom: 40px;
-    max-width: 480px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-  .contact-card__email {
-    display: inline-block;
-    font-size: clamp(1.1rem, 2.5vw, 1.35rem);
-    font-weight: 700;
-    color: var(--accent);
+  .contact-cta__phone:hover { color: var(--white); }
+  .contact-cta__email {
+    display: block;
+    font-size: 0.88rem;
+    color: rgba(255, 255, 255, 0.40);
     text-decoration: none;
-    border-bottom: 2px solid var(--border);
-    padding-bottom: 4px;
-    transition: color 0.2s, border-color 0.2s;
+    transition: color 0.2s;
+    margin-bottom: 28px;
   }
-  .contact-card__email:hover {
-    color: var(--accent-dark);
-    border-color: var(--accent);
-  }
-
-  @media (max-width: 520px) {
-    .contact-card { padding: 40px 24px; }
-  }
+  .contact-cta__email:hover { color: rgba(255, 255, 255, 0.80); }
 
   /* ---- Footer ---- */
-  .footer {
-    background: var(--text);
-    color: var(--bg);
-    padding: 56px 0;
-  }
-  .footer__inner {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 32px;
-  }
-  .footer__logo {
-    font-weight: 800;
-    font-size: 0.95rem;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    margin-bottom: 6px;
-  }
-  .footer__logo span { color: ${PALETTE.accentDark}; }
-  .footer__tagline { font-size: 0.85rem; opacity: 0.5; }
-  .footer__right { text-align: right; }
-  .footer__links { display: flex; gap: 24px; justify-content: flex-end; margin-bottom: 10px; }
+  .footer { background: var(--navy-dark); color: rgba(255, 255, 255, 0.40); padding: 32px 0; }
+  .footer__inner { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .footer__left { }
+  .footer__name { font-weight: 700; color: rgba(255, 255, 255, 0.72); font-size: 0.88rem; margin-bottom: 2px; }
+  .footer__copy { font-size: 0.78rem; }
+  .footer__links { display: flex; gap: 20px; }
   .footer__links a {
     text-decoration: none;
-    color: var(--bg);
-    font-size: 0.85rem;
-    opacity: 0.6;
-    transition: opacity 0.2s;
+    color: rgba(255, 255, 255, 0.38);
+    font-size: 0.82rem;
+    transition: color 0.2s;
   }
-  .footer__links a:hover { opacity: 1; }
-  .footer__copy { font-size: 0.78rem; opacity: 0.4; }
+  .footer__links a:hover { color: rgba(255, 255, 255, 0.80); }
 
-  /* ---- Responsive: tablet ---- */
+  /* ---- Responsive: tablet (900px) ---- */
   @media (max-width: 900px) {
-    .steps { grid-template-columns: 1fr 1fr; }
-    .proactive-grid { grid-template-columns: 1fr; gap: 32px; }
+    .trust-bar__grid { grid-template-columns: 1fr 1fr; row-gap: 28px; }
+    .trust-item { border-right: none; padding: 0; }
+    .services-grid { grid-template-columns: 1fr 1fr; }
+    .about-grid { grid-template-columns: 1fr; gap: 40px; }
+    .testimonials-grid { grid-template-columns: 1fr; max-width: 560px; }
+    .contact-cta__inner { flex-direction: column; align-items: flex-start; gap: 36px; }
+    .contact-cta__right { text-align: left; }
   }
 
-  /* ---- Responsive: mobile ---- */
+  /* ---- Responsive: mobile (768px) ---- */
   @media (max-width: 768px) {
-    :root { --section-pad: 60px; }
-
-    /* Mobile nav drawer */
+    :root { --section-pad: 64px; }
     .navbar__nav {
       display: none;
       position: absolute;
       top: var(--navbar-h);
       left: 0; right: 0;
-      background: var(--bg);
+      background: var(--navy);
       flex-direction: column;
       padding: 20px 24px;
       gap: 16px;
-      border-bottom: 1px solid var(--border);
-      box-shadow: 0 8px 24px rgba(63, 46, 30, 0.08);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.30);
     }
     .navbar__nav.is-open { display: flex; }
     .navbar__toggle { display: flex; }
-    .navbar__cta { display: none; }
-
-    .hero { padding: 64px 0 52px; }
-    .hero__inner { grid-template-columns: 1fr; gap: 40px; }
-    .hero__image { aspect-ratio: 4 / 3; order: -1; }
-
-    .cards { grid-template-columns: 1fr; }
-    .pricing-callout { flex-direction: column; gap: 28px; }
-
-    .footer__inner { flex-direction: column; align-items: flex-start; gap: 28px; }
-    .footer__right { text-align: left; }
-    .footer__links { justify-content: flex-start; }
+    .navbar__phone-text { display: none; }
+    .hero { min-height: 90vh; min-height: 90svh; }
+    .hero__content { padding: 60px 0; }
+    .services-grid { grid-template-columns: 1fr; }
   }
 
-  /* ---- Responsive: small mobile ---- */
-  @media (max-width: 520px) {
-    .steps { grid-template-columns: 1fr; }
-    .ownership-table th,
-    .ownership-table td { padding: 12px 14px; font-size: 0.88rem; }
-    .card { padding: 28px; }
-    .pricing-callout { padding: 32px; }
+  /* ---- Responsive: small (480px) ---- */
+  @media (max-width: 480px) {
+    .hero__actions { flex-direction: column; }
+    .trust-bar__grid { grid-template-columns: 1fr 1fr; gap: 20px; }
+    .footer__inner { flex-direction: column; align-items: flex-start; gap: 12px; }
   }
 `;
+
+// =============================================================================
+// Static content — services and testimonials defined as data, not markup
+// =============================================================================
+
+const SERVICES = [
+  {
+    title: "Drain Cleaning & Clearing",
+    body: "Slow or completely blocked drains cleared fast — from kitchen and bathroom drains to main sewer lines. We use the right tool for every job.",
+  },
+  {
+    title: "Pipe Repair & Replacement",
+    body: "Cracked, corroded, or burst pipes repaired correctly the first time. We work with copper, PVC, PEX, and all other common materials.",
+  },
+  {
+    title: "Water Heater Services",
+    body: "Installation, repair, and replacement of traditional tank and tankless water heaters. Hot water, restored — usually the same day.",
+  },
+  {
+    title: "Emergency Plumbing",
+    body: "Plumbing emergencies do not wait for business hours. Neither do we. Available 24 hours a day, 7 days a week — including holidays.",
+  },
+  {
+    title: "Bathroom & Kitchen Plumbing",
+    body: "Faucet replacements, fixture installations, garbage disposals, and full remodel plumbing. Done cleanly, done right.",
+  },
+  {
+    title: "Leak Detection & Repair",
+    body: "Hidden leaks cause serious damage over time. We locate the source quickly — including behind walls — and fix it before it gets worse.",
+  },
+] as const;
+
+const TESTIMONIALS = [
+  {
+    text: "Showed up within the hour and had our burst pipe fixed before the water damage could spread. Truly a lifesaver. I cannot recommend them enough.",
+    author: "Sarah M.",
+    location: "Provo, UT",
+  },
+  {
+    text: "Honest pricing, clean work, and they did not leave a single mess behind. I have used a lot of plumbers over the years — these are the ones I am calling from now on.",
+    author: "James T.",
+    location: "Orem, UT",
+  },
+  {
+    text: "Our main drain had been slow for months and another company could not find the problem. Fixed in under 30 minutes. They explained exactly what was wrong and why.",
+    author: "Linda K.",
+    location: "Springville, UT",
+  },
+] as const;
 
 // =============================================================================
 // Section builders — each function owns exactly one section of the page
@@ -572,9 +544,7 @@ const buildNavbar = (): string => `
     <div class="container">
       <div class="navbar__inner">
 
-        <a href="#top" class="navbar__logo">
-          Two Witness <span>Web</span>
-        </a>
+        <a href="#top" class="navbar__logo">${BUSINESS.name}</a>
 
         <button
           class="navbar__toggle"
@@ -592,12 +562,14 @@ const buildNavbar = (): string => `
         <ul class="navbar__nav" role="list">
           <li><a href="#top">Home</a></li>
           <li><a href="#services">Services</a></li>
-          <li><a href="#pricing">Pricing</a></li>
-          <li><a href="#guidelines">Guidelines</a></li>
+          <li><a href="#about">About</a></li>
           <li><a href="#contact">Contact</a></li>
         </ul>
 
-        <a href="#contact" class="btn btn--primary navbar__cta">Get Started</a>
+        <a href="${BUSINESS.phoneHref}" class="navbar__phone" aria-label="Call us at ${BUSINESS.phone}">
+          <span class="navbar__phone-icon" aria-hidden="true">☎</span>
+          <span class="navbar__phone-text">${BUSINESS.phone}</span>
+        </a>
 
       </div>
     </div>
@@ -606,334 +578,176 @@ const buildNavbar = (): string => `
 
 const buildHero = (): string => `
   <section class="hero" id="top" aria-label="Introduction">
+    <img
+      src="${IMAGES.hero}"
+      alt="Professional plumber working on residential pipe installation"
+      class="hero__bg"
+      loading="eager"
+      fetchpriority="high"
+    />
+    <div class="hero__overlay" aria-hidden="true"></div>
     <div class="container">
-      <div class="hero__inner">
-
-        <div class="hero__content">
-          <h1 class="hero__headline">
-            Websites built to<br>work for your business.
-          </h1>
-          <p class="hero__subtext">
-            We design and develop professional websites for businesses that take
-            their presence seriously — with fair pricing, full transparency, and
-            work we stand behind completely.
-          </p>
-          <div class="hero__actions">
-            <a href="#services" class="btn btn--primary">View Services</a>
-            <a href="#guidelines" class="btn btn--outline">Our Guidelines</a>
-          </div>
+      <div class="hero__content">
+        <span class="hero__eyebrow">Serving ${BUSINESS.area}</span>
+        <h1 class="hero__headline">${BUSINESS.name}</h1>
+        <p class="hero__subtext">
+          ${BUSINESS.tagline} Professional plumbing and drain services
+          you can count on — day or night, for every job big or small.
+        </p>
+        <div class="hero__actions">
+          <a href="${BUSINESS.phoneHref}" class="btn btn--primary">
+            Call ${BUSINESS.phone}
+          </a>
+          <a href="#contact" class="btn btn--ghost">Get a Free Quote</a>
         </div>
-
-        <div class="hero__image">
-          <div class="hero__quote-mark" aria-hidden="true">&ldquo;</div>
-          <p class="hero__quote-text">
-            Whatever you do, do your work heartily,
-            as for the Lord rather than for men.
-          </p>
-          <div class="hero__quote-rule" aria-hidden="true"></div>
-          <p class="hero__quote-ref">Colossians 3:23</p>
-        </div>
-
       </div>
     </div>
   </section>
 `;
 
-const buildCommitment = (): string => `
-  <section class="section section--alt" id="commitment" aria-labelledby="commitment-title">
+const buildTrustBar = (): string => `
+  <div class="trust-bar" aria-label="Trust indicators">
     <div class="container">
-      <p class="section__eyebrow">Our Standard</p>
-      <h2 class="section__title" id="commitment-title">One standard. Excellence.</h2>
-      <p class="section__body">
-        Every website we build is treated as if the client's business depends on it —
-        because it does. We do not cut corners, we do not deliver work we are not proud of,
-        and we do not move forward until we fully understand what you need.
-      </p>
-      <p class="section__body">
-        Our pricing is not driven by profit margins. We charge what we need, and we are
-        confident enough in our work to invite you to seek competing quotes from any local
-        web agency. We will match them.
-      </p>
+      <div class="trust-bar__grid" role="list">
+
+        <div class="trust-item" role="listitem">
+          <span class="trust-item__value">${BUSINESS.yearsActive}</span>
+          <span class="trust-item__label">Years of<br>Experience</span>
+        </div>
+
+        <div class="trust-item" role="listitem">
+          <span class="trust-item__value">100%</span>
+          <span class="trust-item__label">Satisfaction<br>Guaranteed</span>
+        </div>
+
+        <div class="trust-item" role="listitem">
+          <span class="trust-item__value">24/7</span>
+          <span class="trust-item__label">Emergency<br>Service</span>
+        </div>
+
+        <div class="trust-item" role="listitem">
+          <span class="trust-item__value">★ 5</span>
+          <span class="trust-item__label">Customer<br>Rated</span>
+        </div>
+
+      </div>
     </div>
-  </section>
+  </div>
 `;
 
 const buildServices = (): string => `
   <section class="section" id="services" aria-labelledby="services-title">
     <div class="container">
-      <p class="section__eyebrow">Service Models</p>
-      <h2 class="section__title" id="services-title">Two ways to work with us.</h2>
+      <p class="section__eyebrow">What We Do</p>
+      <h2 class="section__title" id="services-title">
+        Complete plumbing services<br>for home and business.
+      </h2>
       <p class="section__body">
-        Choose the model that fits your situation. Both begin with a clear scope,
-        and both include our full attention and commitment.
+        From routine maintenance to emergency repairs, we handle every plumbing
+        need with the same standard of care and professionalism.
       </p>
 
-      <div class="cards">
-
-        <div class="card">
-          <p class="card__eyebrow">Model A</p>
-          <h3 class="card__title">Subscription</h3>
-          <p class="card__subtitle">
-            Best for businesses that want a hands-off, fully managed web presence.
-          </p>
-          <table class="card__table" aria-label="Subscription model details">
-            <tbody>
-              <tr><td>Website build</td><td>Included at no additional cost</td></tr>
-              <tr><td>Hosting</td><td>Provided and managed by us</td></tr>
-              <tr><td>Maintenance</td><td>Included — any well-defined task</td></tr>
-              <tr><td>Monthly fee</td><td>Covers hosting and all ongoing maintenance</td></tr>
-            </tbody>
-          </table>
-          <p class="card__note">
-            You describe the problem, we provide the solution. Whether it's updating content,
-            fixing issues, adding a new page, or adjusting functionality — if the request is
-            clearly defined, it is covered under your subscription.
-          </p>
-          <div class="cancellation">
-            <strong>If you cancel:</strong> you receive all files immediately. Your site stays
-            live for 30 days. Return within that window and service resumes without interruption.
-          </div>
-        </div>
-
-        <div class="card">
-          <p class="card__eyebrow">Model B</p>
-          <h3 class="card__title">One-Time Delivery</h3>
-          <p class="card__subtitle">
-            Best for businesses that prefer to own and manage their hosting independently.
-          </p>
-          <table class="card__table" aria-label="One-time delivery model details">
-            <tbody>
-              <tr><td>Website build</td><td>Quoted per project</td></tr>
-              <tr><td>Deployment setup</td><td>Included — we get your site live</td></tr>
-              <tr><td>File delivery</td><td>All files delivered upon completion</td></tr>
-              <tr><td>Maintenance</td><td>Not included — quoted separately</td></tr>
-            </tbody>
-          </table>
-          <p class="card__note">
-            We define the scope together before anything is built. Once complete and delivered,
-            you own it entirely. Future updates, changes, or fixes are available on request
-            and priced accordingly.
-          </p>
-        </div>
-
+      <div class="services-grid" role="list">
+        ${SERVICES.map((s, i) => `
+        <div class="service-card" role="listitem">
+          <p class="service-card__num">${String(i + 1).padStart(2, "0")}</p>
+          <h3 class="service-card__title">${s.title}</h3>
+          <p class="service-card__body">${s.body}</p>
+        </div>`).join("")}
       </div>
+
     </div>
   </section>
 `;
 
-const buildProcess = (): string => `
-  <section class="section section--alt" id="process" aria-labelledby="process-title">
+const buildAbout = (): string => `
+  <section class="section section--alt" id="about" aria-labelledby="about-title">
     <div class="container">
-      <p class="section__eyebrow">How We Work</p>
-      <h2 class="section__title" id="process-title">Nothing gets built without a clear scope.</h2>
-      <p class="section__body">
-        Regardless of which model you choose, every project follows the same four-step process.
-        Clarity upfront is what makes everything else work.
-      </p>
+      <div class="about-grid">
 
-      <div class="steps" role="list">
-
-        <div class="step" role="listitem">
-          <div class="step__num">01</div>
-          <h3 class="step__title">We listen</h3>
-          <p class="step__body">
-            You describe your business, your goals, and what you need your website to do.
-          </p>
+        <div class="about-img-wrap">
+          <img
+            src="${IMAGES.about}"
+            alt="Experienced plumber inspecting a residential drainage system"
+            loading="lazy"
+          />
         </div>
-
-        <div class="step" role="listitem">
-          <div class="step__num">02</div>
-          <h3 class="step__title">We ask</h3>
-          <p class="step__body">
-            We ask questions until we fully understand the problem. No assumptions, no guesswork.
-          </p>
-        </div>
-
-        <div class="step" role="listitem">
-          <div class="step__num">03</div>
-          <h3 class="step__title">We plan</h3>
-          <p class="step__body">
-            We present a clear, detailed plan of what will be built — with full transparency
-            on scope, timeline, and cost.
-          </p>
-        </div>
-
-        <div class="step" role="listitem">
-          <div class="step__num">04</div>
-          <h3 class="step__title">You approve</h3>
-          <p class="step__body">
-            Work begins only after you have reviewed and approved the plan. No surprises.
-            Ever.
-          </p>
-        </div>
-
-      </div>
-    </div>
-  </section>
-`;
-
-const buildPricing = (): string => `
-  <section class="section" id="pricing" aria-labelledby="pricing-title">
-    <div class="container">
-      <p class="section__eyebrow">Pricing</p>
-      <h2 class="section__title" id="pricing-title">Fair pricing. No markup. No hidden fees.</h2>
-      <p class="section__body">
-        We charge based on what the work requires — not on what we think we can get away with.
-        All pricing is discussed and agreed upon before any work begins.
-      </p>
-
-      <div class="pricing-callout">
-        <div class="pricing-callout__main">
-          <p class="section__eyebrow">Price Match Guarantee</p>
-          <p class="pricing-callout__headline">We will match any local quote.</p>
-          <p class="pricing-callout__note">
-            If you receive a quote from a local, for-profit web agency for comparable work
-            of comparable quality, bring it to us and we will match it. We are confident
-            enough in what we deliver to stand behind that promise.
-          </p>
-        </div>
-        <a href="#contact" class="btn btn--primary">Get a Quote</a>
-      </div>
-    </div>
-  </section>
-`;
-
-const buildOwnership = (): string => `
-  <section class="section section--alt" id="guidelines" aria-labelledby="ownership-title">
-    <div class="container">
-      <p class="section__eyebrow">Ownership</p>
-      <h2 class="section__title" id="ownership-title">Your files are always yours.</h2>
-      <p class="section__body">
-        Regardless of which model you choose, the work we build for you belongs to you.
-        Here is exactly how ownership works under each model.
-      </p>
-
-      <table class="ownership-table" aria-label="Ownership comparison by service model">
-        <thead>
-          <tr>
-            <th scope="col"></th>
-            <th scope="col">Subscription (Model A)</th>
-            <th scope="col">One-Time Delivery (Model B)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Website files</td>
-            <td>Delivered upon cancellation</td>
-            <td>Delivered upon completion</td>
-          </tr>
-          <tr>
-            <td>Hosting</td>
-            <td>Managed by us</td>
-            <td>Your responsibility</td>
-          </tr>
-          <tr>
-            <td>Ongoing maintenance</td>
-            <td>Included</td>
-            <td>Available at additional cost</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-`;
-
-const buildProactiveOffers = (): string => `
-  <section class="section" aria-labelledby="proactive-title">
-    <div class="container">
-      <div class="proactive-grid">
 
         <div>
-          <p class="section__eyebrow">Proactive Offers</p>
-          <h2 class="section__title" id="proactive-title">
-            Sometimes we build first, then ask.
+          <p class="section__eyebrow">Why Choose Us</p>
+          <h2 class="section__title" id="about-title">
+            Local experts you can actually trust.
           </h2>
           <p class="section__body">
-            Occasionally we build websites on our own initiative for businesses we believe
-            could benefit from a better web presence. This is simply our way of showing
-            you what is possible — with no strings attached.
+            We are a locally owned plumbing company serving ${BUSINESS.area}.
+            With ${BUSINESS.yearsActive} of hands-on experience, we have built
+            our reputation the honest way — one satisfied customer at a time.
+            We show up on time, explain what we find, and never leave a job
+            half-done.
           </p>
-        </div>
 
-        <ul class="proactive-list" aria-label="How proactive offers work">
-          <li>The website was built by us, at our own expense and time</li>
-          <li>You are under no obligation to accept</li>
-          <li>If you accept, we proceed under whichever service model you choose</li>
-          <li>
-            If you decline, no exchange takes place — the site remains ours and will
-            not be published on your behalf
-          </li>
-        </ul>
+          <ul class="about-list" aria-label="Our commitments">
+            ${[
+              "Fully licensed, bonded, and insured",
+              "Upfront pricing — no surprise charges after the job",
+              "Guaranteed workmanship on every repair",
+              "Locally owned — not a franchise or call center",
+              "Clean, professional, and respectful of your property",
+            ].map(item => `
+            <li>
+              <span class="about-list__check" aria-hidden="true">✓</span>
+              ${item}
+            </li>`).join("")}
+          </ul>
+        </div>
 
       </div>
     </div>
   </section>
 `;
 
-const buildWhatWeAsk = (): string => `
-  <section class="section section--alt" id="working-together" aria-labelledby="ask-title">
+const buildTestimonials = (): string => `
+  <section class="section" aria-labelledby="testimonials-title">
     <div class="container">
-      <p class="section__eyebrow">Working Together</p>
-      <h2 class="section__title" id="ask-title">What we ask of you.</h2>
-      <p class="section__body">
-        A great website is built together. Here is what makes the process work on your end.
-      </p>
+      <p class="section__eyebrow">Customer Reviews</p>
+      <h2 class="section__title" id="testimonials-title">What our customers say.</h2>
 
-      <div class="asks" role="list">
-
-        <div class="ask" role="listitem">
-          <div class="ask__icon" aria-hidden="true">01</div>
-          <div>
-            <p class="ask__title">Be clear.</p>
-            <p class="ask__body">
-              The better you describe your needs, the better we can serve you.
-              Detail is never too much.
-            </p>
-          </div>
-        </div>
-
-        <div class="ask" role="listitem">
-          <div class="ask__icon" aria-hidden="true">02</div>
-          <div>
-            <p class="ask__title">Be available.</p>
-            <p class="ask__body">
-              We will need your input, content, and feedback at key points in the process.
-              Delays on your end become delays on ours.
-            </p>
-          </div>
-        </div>
-
-        <div class="ask" role="listitem">
-          <div class="ask__icon" aria-hidden="true">03</div>
-          <div>
-            <p class="ask__title">Be honest.</p>
-            <p class="ask__body">
-              If something is not right, tell us. We would far rather fix it than
-              leave you unsatisfied with the result.
-            </p>
-          </div>
-        </div>
-
+      <div class="testimonials-grid" role="list">
+        ${TESTIMONIALS.map(t => `
+        <div class="testimonial" role="listitem">
+          <div class="testimonial__stars" aria-label="5 out of 5 stars">★★★★★</div>
+          <p class="testimonial__text">"${t.text}"</p>
+          <p class="testimonial__author">${t.author}</p>
+          <p class="testimonial__location">${t.location}</p>
+        </div>`).join("")}
       </div>
+
     </div>
   </section>
 `;
 
 const buildContact = (): string => `
-  <section class="section" id="contact" aria-labelledby="contact-title">
+  <section class="contact-cta" id="contact" aria-labelledby="contact-title">
     <div class="container">
-      <div class="contact-card">
-        <p class="section__eyebrow">Get in Touch</p>
-        <h2 class="contact-card__title" id="contact-title">
-          Ready to get started?
-        </h2>
-        <p class="contact-card__body">
-          Whether you have a project in mind, want a custom quote, or simply have
-          questions — reach out. We read every message and respond personally.
-        </p>
-        <a href="mailto:${SITE.email}" class="contact-card__email">
-          ${SITE.email}
-        </a>
+      <div class="contact-cta__inner">
+
+        <div>
+          <p class="contact-cta__eyebrow">Ready to Get Started?</p>
+          <h2 class="contact-cta__title" id="contact-title">
+            Need a plumber<br>in ${BUSINESS.area}?
+          </h2>
+          <p class="contact-cta__sub">
+            Available 24 hours a day, 7 days a week.<br>
+            No hold music. No call centers. Just us.
+          </p>
+        </div>
+
+        <div class="contact-cta__right">
+          <a href="${BUSINESS.phoneHref}" class="contact-cta__phone">${BUSINESS.phone}</a>
+          <a href="mailto:${BUSINESS.email}" class="contact-cta__email">${BUSINESS.email}</a>
+          <a href="${BUSINESS.phoneHref}" class="btn btn--primary">Call Now — We Answer</a>
+        </div>
+
       </div>
     </div>
   </section>
@@ -944,21 +758,17 @@ const buildFooter = (year: number): string => `
     <div class="container">
       <div class="footer__inner">
 
-        <div>
-          <p class="footer__logo">Two Witness <span>Web</span></p>
-          <p class="footer__tagline">All profits go towards the Two Witness Project ministry.</p>
+        <div class="footer__left">
+          <p class="footer__name">${BUSINESS.name}</p>
+          <p class="footer__copy">© ${year} ${BUSINESS.name}. All rights reserved.</p>
         </div>
 
-        <div class="footer__right">
-          <nav class="footer__links" aria-label="Footer navigation">
-            <a href="#services">Services</a>
-            <a href="#pricing">Pricing</a>
-            <a href="#guidelines">Guidelines</a>
-            <a href="#contact">Contact</a>
-            <a href="${SITE.ministryUrl}" target="_blank" rel="noopener noreferrer">Ministry</a>
-          </nav>
-          <p class="footer__copy">© ${year} Two Witness Project. All rights reserved.</p>
-        </div>
+        <nav class="footer__links" aria-label="Footer navigation">
+          <a href="#top">Home</a>
+          <a href="#services">Services</a>
+          <a href="#about">About</a>
+          <a href="#contact">Contact</a>
+        </nav>
 
       </div>
     </div>
@@ -970,15 +780,14 @@ const buildFooter = (year: number): string => `
 // =============================================================================
 
 const buildPage = (): string => {
-  const currentYear = new Date().getFullYear();
-
+  const year = new Date().getFullYear();
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${SITE.name} — ${SITE.tagline}</title>
-  <meta name="description" content="${SITE.description}" />
+  <title>${BUSINESS.name} — ${BUSINESS.area}</title>
+  <meta name="description" content="Professional plumbing and drain services in ${BUSINESS.area}. ${BUSINESS.tagline} Available 24/7 for emergencies." />
   <style>${buildStyles()}</style>
 </head>
 <body>
@@ -987,17 +796,14 @@ const buildPage = (): string => {
 
   <main>
     ${buildHero()}
-    ${buildCommitment()}
+    ${buildTrustBar()}
     ${buildServices()}
-    ${buildProcess()}
-    ${buildPricing()}
-    ${buildOwnership()}
-    ${buildProactiveOffers()}
-    ${buildWhatWeAsk()}
+    ${buildAbout()}
+    ${buildTestimonials()}
     ${buildContact()}
   </main>
 
-  ${buildFooter(currentYear)}
+  ${buildFooter(year)}
 
 </body>
 </html>`;
