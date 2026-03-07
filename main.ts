@@ -18,10 +18,10 @@
 
 /** Change these values. No other edits are needed to rebrand the site. */
 const BUSINESS = {
-  name:        "Provo Plumbing Drain Services",
-  phone:       "(801)877-5175",
-  phoneHref:   "tel:+18018775175",
-  email:       "info@provoplumbing.com",
+  name:        "Valdez Brothers Plumbing",
+  phone:       "(385) 332-8356",
+  phoneHref:   "tel:+13853328356",
+  email:       "info@valdezplumbing.com",
   area:        "Provo & Utah County",
   yearsActive: "15+",
   tagline:     "Fast. Reliable. Done Right.",
