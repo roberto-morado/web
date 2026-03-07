@@ -18,10 +18,10 @@
 
 /** Change these values. No other edits are needed to rebrand the site. */
 const BUSINESS = {
-  name:        "Valdez Brothers Plumbing",
-  phone:       "(385) 332-8356",
-  phoneHref:   "tel:+13853328356",
-  email:       "info@valdezplumbing.com",
+  name:        "Plumbing Services",
+  phone:       "(555) 222-3333",
+  phoneHref:   "tel:+15552223333",
+  email:       "info@plumbingservices.com",
   area:        "Provo & Utah County",
   yearsActive: "15+",
   tagline:     "Fast. Reliable. Done Right.",
