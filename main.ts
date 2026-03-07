@@ -901,7 +901,7 @@ const buildFooter = (year: number): string => `
 
         <div>
           <p class="footer__logo">Two Witness <span>Web</span></p>
-          <p class="footer__tagline">${SITE.url}</p>
+          <p class="footer__tagline">All profits go towards the Two Witness Project ministry.</p>
         </div>
 
         <div class="footer__right">
