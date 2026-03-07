@@ -19,8 +19,8 @@
 /** Change these values. No other edits are needed to rebrand the site. */
 const BUSINESS = {
   name:        "Provo Plumbing Drain Services",
-  phone:       "(801) 555-0100",
-  phoneHref:   "tel:+18015550100",
+  phone:       "(801)877-5175",
+  phoneHref:   "tel:+18018775175",
   email:       "info@provoplumbing.com",
   area:        "Provo & Utah County",
   yearsActive: "15+",
