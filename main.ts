@@ -199,6 +199,43 @@ const buildStyles = (): string => `
     background: var(--placeholder);
     border-radius: calc(var(--radius) * 1.5);
     border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 36px;
+    text-align: center;
+    gap: 0;
+  }
+  .hero__quote-mark {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 5rem;
+    line-height: 0.8;
+    color: var(--accent);
+    opacity: 0.2;
+    margin-bottom: 20px;
+    user-select: none;
+  }
+  .hero__quote-text {
+    font-size: 1rem;
+    font-style: italic;
+    line-height: 1.8;
+    color: var(--text);
+    margin-bottom: 24px;
+  }
+  .hero__quote-rule {
+    width: 32px;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0.4;
+    margin: 0 auto 16px;
+  }
+  .hero__quote-ref {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
   }
 
   /* ---- Section base ---- */
@@ -587,7 +624,15 @@ const buildHero = (): string => `
           </div>
         </div>
 
-        <div class="hero__image" role="img" aria-label="Website preview placeholder"></div>
+        <div class="hero__image">
+          <div class="hero__quote-mark" aria-hidden="true">&ldquo;</div>
+          <p class="hero__quote-text">
+            Whatever you do, do your work heartily,
+            as for the Lord rather than for men.
+          </p>
+          <div class="hero__quote-rule" aria-hidden="true"></div>
+          <p class="hero__quote-ref">Colossians 3:23</p>
+        </div>
 
       </div>
     </div>
