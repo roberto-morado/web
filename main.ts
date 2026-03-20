@@ -1,42 +1,90 @@
 /**
- * Generic Plumbing Business Website — Single-file Deno SSR
+ * Generic Food Truck Business Website — Single-file Deno SSR
  *
- * ┌──────────────────────────────────────────────────────────────────────┐
- * │  To deploy this site for a different business, update BUSINESS       │
- * │  below. That is the only section you need to change.                 │
- * └──────────────────────────────────────────────────────────────────────┘
+ * Update BUSINESS, TRUCKS, SCHEDULE, and MENU_ITEMS to rebrand.
  *
- * Scheme  : Professional Navy  (#0F172A · #1D4ED8 · #FFFFFF)
- * Stack   : Deno HTTP server · plain HTML/CSS · single-file SSR
- * Images  : Unsplash — hotlinking permitted, no local files needed
- * Patterns: Section-builder composition, single-responsibility handler
+ * Scheme : Dark Ember  (#120D07 · #E8420A · #F5A523 · #FDFCFA)
+ * Font   : Oswald (Google Fonts) + system-ui
+ * Stack  : Deno · plain HTML/CSS · single-file SSR
  */
 
 // =============================================================================
-// Business — update this to redeploy for any plumbing client
+// Business — change this to rebrand
 // =============================================================================
 
-/** Change these values. No other edits are needed to rebrand the site. */
 const BUSINESS = {
-  name:        "Provo Plumbing Drain Services",
-  phone:       "(801) 555-0100",
-  phoneHref:   "tel:+18015550100",
-  email:       "info@provoplumbing.com",
-  area:        "Provo & Utah County",
-  yearsActive: "15+",
-  tagline:     "Fast. Reliable. Done Right.",
+  name:      "Three Fires Kitchen",
+  tagline:   "Bold Flavors. Real Fire. Street Made.",
+  phone:     "(555) 340-0300",
+  phoneHref: "tel:+15553400300",
+  email:     "hello@threefireskitchen.com",
+  area:      "Greater Metro Area",
+  instagram: "@threefireskitchen",
+  facebook:  "threefireskitchen",
+  founded:   "2018",
 } as const;
 
 // =============================================================================
-// Images — hotlinked from Unsplash, no download or local storage required
+// Trucks
 // =============================================================================
 
-const IMAGES = {
-  // Landscape — used as full-bleed hero background
-  hero: "https://images.unsplash.com/photo-1676210134188-4c05dd172f89?q=80&w=1548&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-  // Portrait — used in the about/split section
-  about: "https://images.unsplash.com/photo-1676210133055-eab6ef033ce3?q=80&w=882&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-} as const;
+const TRUCKS = [
+  {
+    id:        "01",
+    name:      "Fire One",
+    handle:    "The Original",
+    specialty: "Smash Burgers & Loaded Fries",
+    body:      "Where it all started. Double smash patties, hand-cut fries, and the sauce that made us famous on the street.",
+    gradient:  "linear-gradient(140deg,#7C2D12 0%,#EA580C 60%,#F5A523 100%)",
+  },
+  {
+    id:        "02",
+    name:      "Fire Two",
+    handle:    "The Pit",
+    specialty: "Slow Smoked BBQ & Plates",
+    body:      "Low and slow, every single day. Brisket, ribs, pulled pork — the kind of BBQ that takes patience and tastes like it.",
+    gradient:  "linear-gradient(140deg,#450A0A 0%,#991B1B 60%,#B45309 100%)",
+  },
+  {
+    id:        "03",
+    name:      "Fire Three",
+    handle:    "The Garden",
+    specialty: "Fresh Bowls, Wraps & Greens",
+    body:      "All the flavor, none of the bun. Built for people who want something bold, fresh, and made with real ingredients.",
+    gradient:  "linear-gradient(140deg,#052E16 0%,#15803D 60%,#CA8A04 100%)",
+  },
+] as const;
+
+// =============================================================================
+// Weekly schedule
+// =============================================================================
+
+const SCHEDULE = [
+  { day:"Monday",    truck:"Fire One",   location:"Downtown Plaza",    address:"101 Main St",        time:"11:00 AM – 3:00 PM"  },
+  { day:"Tuesday",   truck:"Fire Two",   location:"Riverside Park",    address:"88 River Walk",      time:"11:30 AM – 4:00 PM"  },
+  { day:"Wednesday", truck:"Fire Three", location:"Midtown Market",    address:"210 Market Ave",     time:"11:00 AM – 3:30 PM"  },
+  { day:"Wednesday", truck:"Fire One",   location:"West End Commons",  address:"450 West End Blvd",  time:"5:00 PM – 9:00 PM"   },
+  { day:"Thursday",  truck:"Fire Two",   location:"Tech Park",         address:"1 Innovation Dr",    time:"11:00 AM – 2:00 PM"  },
+  { day:"Friday",    truck:"Fire One",   location:"Night Market",      address:"City Square Park",   time:"4:00 PM – 10:00 PM"  },
+  { day:"Friday",    truck:"Fire Two",   location:"Night Market",      address:"City Square Park",   time:"4:00 PM – 10:00 PM"  },
+  { day:"Friday",    truck:"Fire Three", location:"Night Market",      address:"City Square Park",   time:"4:00 PM – 10:00 PM"  },
+  { day:"Saturday",  truck:"Fire One",   location:"Farmers Market",    address:"Park Street",        time:"8:00 AM – 2:00 PM"   },
+  { day:"Saturday",  truck:"Fire Three", location:"Eastside Lot",      address:"700 East Ave",       time:"11:00 AM – 5:00 PM"  },
+  { day:"Sunday",    truck:"Fire Two",   location:"Sunday Brunch Row", address:"Heritage Square",    time:"10:00 AM – 3:00 PM"  },
+] as const;
+
+// =============================================================================
+// Menu highlights
+// =============================================================================
+
+const MENU_ITEMS = [
+  { name:"The OG Smash",     truck:"Fire One",   price:"$13", desc:"Double smash patty, American cheese, house pickles, special sauce.",           gradient:"linear-gradient(140deg,#92400E,#EA580C)" },
+  { name:"Brisket Plate",    truck:"Fire Two",   price:"$18", desc:"12-hour smoked brisket, two sides, pickled onion, Texas toast.",               gradient:"linear-gradient(140deg,#78350F,#B45309)" },
+  { name:"Harvest Bowl",     truck:"Fire Three", price:"$14", desc:"Roasted grains, charred greens, tahini, crispy chickpea, hot honey.",          gradient:"linear-gradient(140deg,#14532D,#65A30D)" },
+  { name:"Fire Fries",       truck:"Fire One",   price:"$8",  desc:"Twice-cooked, fire-spiced, parmesan dusted. Served with comeback sauce.",      gradient:"linear-gradient(140deg,#B45309,#F59E0B)" },
+  { name:"Pulled Pork Wrap", truck:"Fire Two",   price:"$15", desc:"Slow-pulled shoulder, house slaw, jalapeño aioli, toasted flour tortilla.",    gradient:"linear-gradient(140deg,#881337,#E11D48)" },
+  { name:"Street Taco Trio", truck:"Fire Three", price:"$12", desc:"Three street tacos, choice of protein, fresh pico, crema, lime.",             gradient:"linear-gradient(140deg,#713F12,#CA8A04)" },
+] as const;
 
 // =============================================================================
 // Server & palette
@@ -44,739 +92,664 @@ const IMAGES = {
 
 const SERVER_CONFIG = { port: 8000, hostname: "0.0.0.0" } as const;
 
-// Professional Navy palette
 const PALETTE = {
-  bg:          "#FFFFFF",
-  bgAlt:       "#F1F5F9",
-  text:        "#0F172A",
-  accent:      "#1D4ED8",
-  accentHover: "#1E40AF",
-  muted:       "#475569",
-  border:      "#CBD5E1",
-  navy:        "#0F172A",
-  navyDark:    "#020617",
-  white:       "#FFFFFF",
-  blue400:     "#60A5FA",
-  gold:        "#F59E0B",
+  bg:      "#FDFCFA",
+  bgAlt:   "#F5EFE8",
+  dark:    "#120D07",
+  accent:  "#E8420A",
+  amber:   "#F5A523",
+  muted:   "#7C6B5A",
+  border:  "#E8DDD4",
+  white:   "#FFFFFF",
+  text:    "#1C1108",
 } as const;
+
+// Truck badge colors used in the schedule section
+const getTruckBadge = (name: string): { bg: string; color: string } => ({
+  "Fire One":   { bg:"#FEE2E2", color:"#9A1515" },
+  "Fire Two":   { bg:"#FEF3C7", color:"#92400E" },
+  "Fire Three": { bg:"#DCFCE7", color:"#15803D" },
+}[name] ?? { bg:"#F3F4F6", color:"#374151" });
+
+// Gallery placeholder gradients
+const GALLERY = [
+  "linear-gradient(140deg,#7C2D12,#EA580C)",
+  "linear-gradient(140deg,#78350F,#D97706)",
+  "linear-gradient(140deg,#14532D,#65A30D)",
+  "linear-gradient(140deg,#92400E,#FBBF24)",
+  "linear-gradient(140deg,#881337,#E11D48)",
+  "linear-gradient(140deg,#1C1917,#78716C)",
+] as const;
 
 // =============================================================================
 // Styles
 // =============================================================================
 
 const buildStyles = (): string => `
-  /* ---- Reset ---- */
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-  /* ---- Tokens ---- */
   :root {
-    --bg:           ${PALETTE.bg};
-    --bg-alt:       ${PALETTE.bgAlt};
-    --text:         ${PALETTE.text};
-    --accent:       ${PALETTE.accent};
-    --accent-hover: ${PALETTE.accentHover};
-    --muted:        ${PALETTE.muted};
-    --border:       ${PALETTE.border};
-    --navy:         ${PALETTE.navy};
-    --navy-dark:    ${PALETTE.navyDark};
-    --white:        ${PALETTE.white};
-    --blue-400:     ${PALETTE.blue400};
-    --gold:         ${PALETTE.gold};
-    --font:         system-ui, -apple-system, Arial, sans-serif;
-    --navbar-h:     72px;
-    --max-w:        1200px;
-    --radius:       8px;
-    --section-pad:  96px;
+    --bg:       ${PALETTE.bg};
+    --bg-alt:   ${PALETTE.bgAlt};
+    --dark:     ${PALETTE.dark};
+    --accent:   ${PALETTE.accent};
+    --amber:    ${PALETTE.amber};
+    --muted:    ${PALETTE.muted};
+    --border:   ${PALETTE.border};
+    --white:    ${PALETTE.white};
+    --text:     ${PALETTE.text};
+    --fd:       'Oswald', system-ui, Arial, sans-serif;
+    --fb:       system-ui, -apple-system, Arial, sans-serif;
+    --navbar-h: 70px;
+    --max-w:    1200px;
+    --r:        8px;
+    --sp:       96px;
   }
 
-  /* ---- Base ---- */
   html { scroll-behavior: smooth; }
-  body { font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.6; }
-  img { display: block; max-width: 100%; }
+  body { font-family: var(--fb); background: var(--bg); color: var(--text); line-height: 1.6; }
+  img  { display: block; max-width: 100%; }
 
-  /* ---- Layout ---- */
   .container { max-width: var(--max-w); margin: 0 auto; padding: 0 24px; }
-  .navbar .container { height: 100%; }
+  .navbar .container, .hero .container { height: 100%; }
 
-  /* ---- Buttons ---- */
+  /* Buttons */
   .btn {
-    display: inline-block;
-    padding: 14px 30px;
-    border-radius: var(--radius);
-    font-weight: 700;
-    font-size: 1rem;
-    text-decoration: none;
-    border: 2px solid transparent;
-    cursor: pointer;
-    transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s;
-    line-height: 1;
+    display: inline-block; padding: 13px 28px; border-radius: var(--r);
+    font-family: var(--fd); font-weight: 600; font-size: 1rem;
+    text-transform: uppercase; letter-spacing: 0.06em;
+    text-decoration: none; border: 2px solid transparent;
+    cursor: pointer; transition: all 0.2s; line-height: 1;
   }
-  .btn:hover { transform: translateY(-1px); }
-  .btn--primary { background: var(--accent); color: var(--white); border-color: var(--accent); }
-  .btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn:hover { transform: translateY(-2px); }
+  .btn--fire  { background: var(--accent); color: var(--white); border-color: var(--accent); }
+  .btn--fire:hover { background: #C93508; border-color: #C93508; }
   .btn--ghost { background: transparent; color: var(--white); border-color: rgba(255,255,255,0.5); }
-  .btn--ghost:hover { background: rgba(255,255,255,0.12); border-color: var(--white); }
+  .btn--ghost:hover { background: rgba(255,255,255,0.1); border-color: var(--white); }
   .btn--outline { background: transparent; color: var(--accent); border-color: var(--accent); }
   .btn--outline:hover { background: var(--accent); color: var(--white); }
 
-  /* ---- Navbar ---- */
-  .navbar { height: var(--navbar-h); background: var(--navy); position: sticky; top: 0; z-index: 100; }
+  /* Navbar */
+  .navbar { height: var(--navbar-h); background: var(--dark); position: sticky; top: 0; z-index: 100; }
   .navbar__inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 100%;
-    gap: 24px;
+    display: flex; align-items: center; justify-content: space-between; height: 100%; gap: 24px;
   }
   .navbar__logo {
-    font-weight: 800;
-    font-size: 0.95rem;
-    letter-spacing: 0.02em;
-    color: var(--white);
-    text-decoration: none;
-    white-space: nowrap;
-    flex-shrink: 0;
+    font-family: var(--fd); font-weight: 700; font-size: 1.2rem;
+    text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--white); text-decoration: none; white-space: nowrap; flex-shrink: 0;
   }
-  .navbar__logo span { color: var(--blue-400); }
+  .navbar__logo span { color: var(--accent); }
   .navbar__nav { display: flex; gap: 28px; list-style: none; }
   .navbar__nav a {
-    text-decoration: none;
-    color: rgba(255,255,255,0.70);
-    font-size: 0.9rem;
-    font-weight: 500;
-    transition: color 0.2s;
+    font-family: var(--fd); font-weight: 500; font-size: 0.9rem;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    text-decoration: none; color: rgba(255,255,255,0.65); transition: color 0.2s;
   }
   .navbar__nav a:hover { color: var(--white); }
-  .navbar__phone {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    text-decoration: none;
-    color: var(--white);
-    font-weight: 700;
-    font-size: 0.95rem;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .navbar__phone-icon {
-    width: 32px;
-    height: 32px;
-    background: var(--accent);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.75rem;
-    flex-shrink: 0;
-  }
   .navbar__toggle {
-    display: none;
-    flex-direction: column;
-    gap: 5px;
-    cursor: pointer;
-    background: none;
-    border: none;
-    padding: 4px;
+    display: none; flex-direction: column; gap: 5px;
+    cursor: pointer; background: none; border: none; padding: 4px;
   }
   .navbar__toggle span { display: block; width: 24px; height: 2px; background: var(--white); border-radius: 2px; }
 
-  /* ---- Hero ---- */
-  .hero {
-    position: relative;
-    min-height: 100vh;
-    min-height: 100svh;
-    display: flex;
-    align-items: center;
-    overflow: hidden;
-  }
-  .hero__bg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center;
-    z-index: 0;
-  }
-  .hero__overlay {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      108deg,
-      rgba(15, 23, 42, 0.93) 0%,
-      rgba(15, 23, 42, 0.72) 52%,
-      rgba(15, 23, 42, 0.38) 100%
-    );
-    z-index: 1;
-  }
-  .hero__content {
-    position: relative;
-    z-index: 2;
+  /* Hero — diagonal split */
+  .hero { display: grid; grid-template-columns: 58% 42%; min-height: 100vh; min-height: 100svh; }
+  .hero__left {
+    background: var(--dark); display: flex; align-items: center;
+    position: relative; z-index: 2;
+    clip-path: polygon(0 0, 94% 0, 100% 100%, 0 100%);
     padding: 80px 0;
-    max-width: 620px;
   }
+  .hero__left-content { max-width: 520px; padding-right: 60px; }
   .hero__eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    color: var(--blue-400);
-    margin-bottom: 22px;
-    background: rgba(96, 165, 250, 0.12);
-    border: 1px solid rgba(96, 165, 250, 0.25);
-    padding: 6px 14px;
-    border-radius: 100px;
+    display: inline-block; font-family: var(--fd); font-size: 0.78rem;
+    font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--amber); margin-bottom: 20px;
+    border-left: 3px solid var(--accent); padding-left: 12px;
   }
   .hero__headline {
-    font-size: clamp(2.4rem, 5vw, 4rem);
-    font-weight: 800;
-    line-height: 1.08;
-    letter-spacing: -0.025em;
-    color: var(--white);
-    margin-bottom: 20px;
+    font-family: var(--fd); font-size: clamp(3rem, 6vw, 5.5rem);
+    font-weight: 700; line-height: 1.0; text-transform: uppercase;
+    letter-spacing: 0.02em; color: var(--white); margin-bottom: 20px;
   }
-  .hero__subtext {
-    font-size: 1.15rem;
-    color: rgba(255, 255, 255, 0.70);
-    margin-bottom: 40px;
-    max-width: 460px;
-    line-height: 1.75;
+  .hero__headline em { color: var(--accent); font-style: normal; }
+  .hero__sub {
+    font-size: 1.05rem; color: rgba(255,255,255,0.60);
+    margin-bottom: 36px; max-width: 400px; line-height: 1.72;
   }
-  .hero__actions { display: flex; gap: 16px; flex-wrap: wrap; }
+  .hero__actions { display: flex; gap: 14px; flex-wrap: wrap; }
+  .hero__right { position: relative; overflow: hidden; }
+  .hero__img-ph {
+    width: 100%; height: 100%;
+    background: linear-gradient(140deg,#E8420A 0%,#F5A523 55%,#78350F 100%);
+    display: flex; align-items: flex-end; padding: 32px;
+  }
+  .hero__img-ph-label {
+    font-family: var(--fd); font-size: 0.75rem; font-weight: 500;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: rgba(255,255,255,0.40);
+  }
 
-  /* ---- Trust bar ---- */
-  .trust-bar {
-    background: var(--navy);
-    padding: 44px 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  /* Marquee ticker */
+  .marquee { background: var(--accent); padding: 14px 0; overflow: hidden; }
+  .marquee__track {
+    display: inline-flex; white-space: nowrap;
+    animation: marquee 30s linear infinite;
   }
-  .trust-bar__grid { display: grid; grid-template-columns: repeat(4, 1fr); }
-  .trust-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: 0 24px;
-    border-right: 1px solid rgba(255, 255, 255, 0.1);
+  .marquee__track:hover { animation-play-state: paused; }
+  .marquee__item {
+    font-family: var(--fd); font-size: 0.9rem; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--white); padding: 0 28px;
   }
-  .trust-item:last-child { border-right: none; }
-  .trust-item__value {
-    font-size: 2rem;
-    font-weight: 800;
-    color: var(--blue-400);
-    line-height: 1;
-    margin-bottom: 6px;
-  }
-  .trust-item__label { font-size: 0.83rem; color: rgba(255, 255, 255, 0.55); line-height: 1.4; }
+  .marquee__sep { color: rgba(255,255,255,0.40); }
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
-  /* ---- Section base ---- */
-  .section { padding: var(--section-pad) 0; }
+  /* Section base */
+  .section { padding: var(--sp) 0; }
   .section--alt { background: var(--bg-alt); }
-  .section__eyebrow {
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--accent);
-    margin-bottom: 12px;
+  .section--dark { background: var(--dark); }
+  .eyebrow {
+    font-family: var(--fd); font-size: 0.75rem; font-weight: 500;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 12px;
+    display: flex; align-items: center; gap: 10px;
   }
-  .section__title {
-    font-size: clamp(1.8rem, 3vw, 2.5rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    margin-bottom: 16px;
-    line-height: 1.15;
+  .eyebrow::before { content: ""; display: block; width: 24px; height: 2px; background: var(--accent); flex-shrink: 0; }
+  .eyebrow--light { color: var(--amber); }
+  .eyebrow--light::before { background: var(--amber); }
+  .section-title {
+    font-family: var(--fd); font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+    line-height: 1.1; margin-bottom: 16px;
   }
-  .section__body { font-size: 1.05rem; color: var(--muted); max-width: 560px; line-height: 1.75; }
+  .section-title--light { color: var(--white); }
+  .section-body { font-size: 1.05rem; color: var(--muted); max-width: 560px; line-height: 1.75; }
+  .section-body--light { color: rgba(255,255,255,0.55); }
 
-  /* ---- Services grid ---- */
-  .services-grid {
+  /* Trucks */
+  .trucks-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 28px; margin-top: 52px; }
+  .truck-card { background: var(--white); border: 1px solid var(--border); border-radius: calc(var(--r)*1.5); overflow: hidden; transition: transform 0.25s, box-shadow 0.25s; }
+  .truck-card:hover { transform: translateY(-4px); box-shadow: 0 16px 48px rgba(18,13,7,0.14); }
+  .truck-card__img { aspect-ratio: 4/3; display: flex; align-items: flex-end; padding: 20px; position: relative; overflow: hidden; }
+  .truck-card__img-label {
+    font-family: var(--fd); font-size: 0.7rem; letter-spacing: 0.12em;
+    text-transform: uppercase; color: rgba(255,255,255,0.45); position: relative; z-index: 1;
+  }
+  .truck-card__body { padding: 28px 28px 32px; }
+  .truck-card__id {
+    font-family: var(--fd); font-size: 0.7rem; font-weight: 600;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); opacity: 0.6; margin-bottom: 6px;
+  }
+  .truck-card__name {
+    font-family: var(--fd); font-size: 1.5rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.03em; line-height: 1.1; margin-bottom: 4px;
+  }
+  .truck-card__specialty { font-size: 0.85rem; color: var(--accent); font-weight: 600; margin-bottom: 14px; }
+  .truck-card__desc { font-size: 0.9rem; color: var(--muted); line-height: 1.65; }
+
+  /* Schedule */
+  .schedule-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; margin-top: 52px; }
+  .schedule-day { background: var(--white); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+  .schedule-day__header {
+    background: var(--dark); padding: 16px 20px;
+    font-family: var(--fd); font-size: 1.1rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.08em; color: var(--white);
+  }
+  .schedule-day__entries { padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; }
+  .schedule-entry { border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+  .schedule-entry:last-child { border-bottom: none; padding-bottom: 0; }
+  .schedule-badge {
+    display: inline-block; font-size: 0.72rem; font-weight: 700;
+    padding: 3px 10px; border-radius: 100px; margin-bottom: 8px;
+  }
+  .schedule-entry__location { font-weight: 700; font-size: 0.95rem; margin-bottom: 2px; }
+  .schedule-entry__address { font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+  .schedule-entry__time { font-size: 0.82rem; color: var(--accent); font-weight: 600; }
+
+  /* Menu */
+  .menu-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 24px; margin-top: 52px; }
+  .menu-item { background: var(--white); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+  .menu-item__img { aspect-ratio: 16/9; display: flex; align-items: flex-end; padding: 14px; }
+  .menu-item__img-label {
+    font-family: var(--fd); font-size: 0.68rem; letter-spacing: 0.1em;
+    text-transform: uppercase; color: rgba(255,255,255,0.40);
+  }
+  .menu-item__body { padding: 20px; }
+  .menu-item__truck { font-size: 0.75rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px; }
+  .menu-item__name { font-family: var(--fd); font-size: 1.2rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: 6px; }
+  .menu-item__desc { font-size: 0.88rem; color: var(--muted); line-height: 1.6; margin-bottom: 12px; }
+  .menu-item__price { font-family: var(--fd); font-size: 1.1rem; font-weight: 700; color: var(--text); }
+
+  /* Story / video */
+  .story-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 72px; align-items: center; }
+  .story-quote {
+    font-family: var(--fd); font-size: clamp(1.4rem, 2.5vw, 2rem);
+    font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em;
+    color: var(--white); line-height: 1.25; margin-bottom: 20px;
+    border-left: 4px solid var(--accent); padding-left: 20px;
+  }
+  .video-wrap { position: relative; aspect-ratio: 16/9; border-radius: var(--r); overflow: hidden; cursor: pointer; background: #0A0605; }
+  .video-wrap__overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(140deg, rgba(232,66,10,0.35) 0%, rgba(10,6,5,0.75) 100%);
+  }
+  .video-wrap__play {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 2;
+  }
+  .video-play-btn {
+    width: 80px; height: 80px; background: var(--accent); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem; color: var(--white); padding-left: 6px;
+    transition: transform 0.2s, background 0.2s; box-shadow: 0 0 0 16px rgba(232,66,10,0.18);
+  }
+  .video-wrap:hover .video-play-btn { transform: scale(1.1); background: #C93508; }
+  .video-wrap__meta {
+    position: absolute; bottom: 20px; left: 24px; right: 24px; z-index: 2;
+  }
+  .video-wrap__title {
+    font-family: var(--fd); font-size: 1.1rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.05em; color: var(--white);
+  }
+  .video-wrap__sub { font-size: 0.82rem; color: rgba(255,255,255,0.50); margin-top: 4px; }
+
+  /* Gallery */
+  .gallery-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 24px;
-    margin-top: 52px;
+    grid-template-columns: repeat(4,1fr);
+    grid-template-rows: repeat(2,280px);
+    gap: 12px; margin-top: 52px;
   }
-  .service-card {
-    background: var(--white);
-    border: 1px solid var(--border);
-    border-top: 3px solid var(--accent);
-    border-radius: var(--radius);
-    padding: 36px 32px;
-    transition: box-shadow 0.2s, transform 0.2s;
-  }
-  .service-card:hover { box-shadow: 0 8px 32px rgba(15, 23, 42, 0.10); transform: translateY(-2px); }
-  .service-card__num {
-    font-size: 0.7rem;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--accent);
-    opacity: 0.45;
-    margin-bottom: 16px;
-  }
-  .service-card__title { font-size: 1.1rem; font-weight: 700; margin-bottom: 10px; }
-  .service-card__body { font-size: 0.9rem; color: var(--muted); line-height: 1.65; }
+  .gallery-item { border-radius: var(--r); overflow: hidden; }
+  .gallery-item:nth-child(1) { grid-column: span 2; }
+  .gallery-item:nth-child(6) { grid-column: span 2; }
+  .gallery-ph { width: 100%; height: 100%; transition: transform 0.45s ease; }
+  .gallery-item:hover .gallery-ph { transform: scale(1.06); }
 
-  /* ---- About split ---- */
-  .about-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 72px;
-    align-items: center;
+  /* Contact / follow */
+  .contact-inner {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center;
   }
-  .about-img-wrap {
-    border-radius: calc(var(--radius) * 1.5);
-    overflow: hidden;
-    aspect-ratio: 4 / 5;
-  }
-  .about-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
-  .about-list { list-style: none; display: flex; flex-direction: column; gap: 14px; margin-top: 28px; }
-  .about-list li {
-    display: flex;
-    gap: 14px;
-    align-items: flex-start;
-    font-size: 0.95rem;
-    line-height: 1.55;
-    color: var(--muted);
-  }
-  .about-list__check {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 20px;
-    height: 20px;
-    background: var(--accent);
-    border-radius: 50%;
-    color: var(--white);
-    font-size: 0.65rem;
-    font-weight: 800;
-    margin-top: 1px;
-  }
-
-  /* ---- Testimonials ---- */
-  .testimonials-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 24px;
-    margin-top: 52px;
-  }
-  .testimonial {
-    background: var(--white);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 32px;
-  }
-  .testimonial__stars { color: var(--gold); font-size: 1rem; letter-spacing: 3px; margin-bottom: 16px; }
-  .testimonial__text {
-    font-size: 0.95rem;
-    line-height: 1.72;
-    color: var(--muted);
-    margin-bottom: 24px;
-    font-style: italic;
-  }
-  .testimonial__author { font-weight: 700; font-size: 0.9rem; }
-  .testimonial__location { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
-
-  /* ---- Contact CTA ---- */
-  .contact-cta { background: var(--navy); padding: var(--section-pad) 0; }
-  .contact-cta__inner {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 48px;
-  }
-  .contact-cta__eyebrow {
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--blue-400);
-    margin-bottom: 12px;
-  }
-  .contact-cta__title {
-    font-size: clamp(1.8rem, 3vw, 2.75rem);
-    font-weight: 800;
-    color: var(--white);
-    letter-spacing: -0.02em;
-    line-height: 1.12;
-    margin-bottom: 12px;
-  }
-  .contact-cta__sub { font-size: 1rem; color: rgba(255, 255, 255, 0.50); line-height: 1.7; max-width: 420px; }
-  .contact-cta__right { flex-shrink: 0; text-align: right; }
-  .contact-cta__phone {
-    display: block;
-    font-size: clamp(1.6rem, 3vw, 2.25rem);
-    font-weight: 800;
-    color: var(--blue-400);
-    text-decoration: none;
-    margin-bottom: 6px;
+  .contact-email {
+    font-family: var(--fd); font-size: clamp(1.1rem,2vw,1.4rem); font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--amber); text-decoration: none; display: block; margin-bottom: 8px;
     transition: color 0.2s;
-    white-space: nowrap;
-    letter-spacing: -0.01em;
   }
-  .contact-cta__phone:hover { color: var(--white); }
-  .contact-cta__email {
-    display: block;
-    font-size: 0.88rem;
-    color: rgba(255, 255, 255, 0.40);
-    text-decoration: none;
-    transition: color 0.2s;
-    margin-bottom: 28px;
+  .contact-email:hover { color: var(--white); }
+  .contact-phone {
+    font-size: 0.9rem; color: rgba(255,255,255,0.45); text-decoration: none;
+    display: block; margin-bottom: 32px; transition: color 0.2s;
   }
-  .contact-cta__email:hover { color: rgba(255, 255, 255, 0.80); }
+  .contact-phone:hover { color: rgba(255,255,255,0.8); }
+  .social-links { display: flex; gap: 16px; flex-wrap: wrap; }
+  .social-link {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--fd); font-size: 0.82rem; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    text-decoration: none; color: rgba(255,255,255,0.55);
+    border: 1px solid rgba(255,255,255,0.15); border-radius: var(--r);
+    padding: 10px 16px; transition: all 0.2s;
+  }
+  .social-link:hover { color: var(--white); border-color: var(--accent); background: rgba(232,66,10,0.1); }
+  .contact-map-ph {
+    aspect-ratio: 4/3; border-radius: var(--r); overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: linear-gradient(140deg, #1C1108 0%, #2C1A0A 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  }
+  .contact-map-ph__icon { font-size: 2.5rem; opacity: 0.3; }
+  .contact-map-ph__label {
+    font-family: var(--fd); font-size: 0.75rem; letter-spacing: 0.14em;
+    text-transform: uppercase; color: rgba(255,255,255,0.25);
+  }
 
-  /* ---- Footer ---- */
-  .footer { background: var(--navy-dark); color: rgba(255, 255, 255, 0.40); padding: 32px 0; }
+  /* Footer */
+  .footer { background: #0A0705; padding: 36px 0; }
   .footer__inner { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
-  .footer__left { }
-  .footer__name { font-weight: 700; color: rgba(255, 255, 255, 0.72); font-size: 0.88rem; margin-bottom: 2px; }
-  .footer__copy { font-size: 0.78rem; }
+  .footer__logo {
+    font-family: var(--fd); font-weight: 700; font-size: 1rem;
+    text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.70);
+  }
+  .footer__logo span { color: var(--accent); }
+  .footer__copy { font-size: 0.78rem; color: rgba(255,255,255,0.30); margin-top: 4px; }
   .footer__links { display: flex; gap: 20px; }
   .footer__links a {
-    text-decoration: none;
-    color: rgba(255, 255, 255, 0.38);
-    font-size: 0.82rem;
-    transition: color 0.2s;
+    font-family: var(--fd); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase;
+    text-decoration: none; color: rgba(255,255,255,0.35); transition: color 0.2s;
   }
-  .footer__links a:hover { color: rgba(255, 255, 255, 0.80); }
+  .footer__links a:hover { color: rgba(255,255,255,0.8); }
 
-  /* ---- Responsive: tablet (900px) ---- */
+  /* Responsive */
+  @media (max-width: 1024px) {
+    .trucks-grid { grid-template-columns: 1fr 1fr; }
+    .story-grid  { grid-template-columns: 1fr; gap: 40px; }
+    .contact-inner { grid-template-columns: 1fr; gap: 40px; }
+  }
   @media (max-width: 900px) {
-    .trust-bar__grid { grid-template-columns: 1fr 1fr; row-gap: 28px; }
-    .trust-item { border-right: none; padding: 0; }
-    .services-grid { grid-template-columns: 1fr 1fr; }
-    .about-grid { grid-template-columns: 1fr; gap: 40px; }
-    .testimonials-grid { grid-template-columns: 1fr; max-width: 560px; }
-    .contact-cta__inner { flex-direction: column; align-items: flex-start; gap: 36px; }
-    .contact-cta__right { text-align: left; }
+    .hero { grid-template-columns: 1fr; }
+    .hero__left { clip-path: none; padding: 80px 0 60px; }
+    .hero__left-content { max-width: 100%; padding-right: 0; }
+    .hero__right { display: none; }
+    .schedule-grid { grid-template-columns: 1fr 1fr; }
+    .menu-grid { grid-template-columns: 1fr 1fr; }
+    .gallery-grid { grid-template-columns: repeat(2,1fr); grid-template-rows: repeat(3,220px); }
+    .gallery-item:nth-child(1) { grid-column: span 1; }
+    .gallery-item:nth-child(6) { grid-column: span 1; }
   }
-
-  /* ---- Responsive: mobile (768px) ---- */
   @media (max-width: 768px) {
-    :root { --section-pad: 64px; }
-    .navbar__nav {
-      display: none;
-      position: absolute;
-      top: var(--navbar-h);
-      left: 0; right: 0;
-      background: var(--navy);
-      flex-direction: column;
-      padding: 20px 24px;
-      gap: 16px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.30);
-    }
+    :root { --sp: 64px; }
+    .navbar__nav { display: none; position: absolute; top: var(--navbar-h); left: 0; right: 0; background: var(--dark); flex-direction: column; padding: 20px 24px; gap: 16px; border-top: 1px solid rgba(255,255,255,0.08); }
     .navbar__nav.is-open { display: flex; }
     .navbar__toggle { display: flex; }
-    .navbar__phone-text { display: none; }
-    .hero { min-height: 90vh; min-height: 90svh; }
-    .hero__content { padding: 60px 0; }
-    .services-grid { grid-template-columns: 1fr; }
+    .schedule-grid { grid-template-columns: 1fr; }
+    .menu-grid { grid-template-columns: 1fr; }
+    .trucks-grid { grid-template-columns: 1fr; }
+    .footer__inner { flex-direction: column; align-items: flex-start; }
   }
-
-  /* ---- Responsive: small (480px) ---- */
   @media (max-width: 480px) {
     .hero__actions { flex-direction: column; }
-    .trust-bar__grid { grid-template-columns: 1fr 1fr; gap: 20px; }
-    .footer__inner { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .gallery-grid { grid-template-columns: 1fr; grid-template-rows: auto; }
+    .gallery-item { aspect-ratio: 4/3; }
+    .gallery-item:nth-child(n) { grid-column: span 1; }
   }
 `;
 
 // =============================================================================
-// Static content — services and testimonials defined as data, not markup
+// Helpers
 // =============================================================================
 
-const SERVICES = [
-  {
-    title: "Drain Cleaning & Clearing",
-    body: "Slow or completely blocked drains cleared fast — from kitchen and bathroom drains to main sewer lines. We use the right tool for every job.",
-  },
-  {
-    title: "Pipe Repair & Replacement",
-    body: "Cracked, corroded, or burst pipes repaired correctly the first time. We work with copper, PVC, PEX, and all other common materials.",
-  },
-  {
-    title: "Water Heater Services",
-    body: "Installation, repair, and replacement of traditional tank and tankless water heaters. Hot water, restored — usually the same day.",
-  },
-  {
-    title: "Emergency Plumbing",
-    body: "Plumbing emergencies do not wait for business hours. Neither do we. Available 24 hours a day, 7 days a week — including holidays.",
-  },
-  {
-    title: "Bathroom & Kitchen Plumbing",
-    body: "Faucet replacements, fixture installations, garbage disposals, and full remodel plumbing. Done cleanly, done right.",
-  },
-  {
-    title: "Leak Detection & Repair",
-    body: "Hidden leaks cause serious damage over time. We locate the source quickly — including behind walls — and fix it before it gets worse.",
-  },
-] as const;
+const groupByDay = () => {
+  const order = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  return order
+    .map(day => ({ day, entries: SCHEDULE.filter(s => s.day === day) }))
+    .filter(d => d.entries.length > 0);
+};
 
-const TESTIMONIALS = [
-  {
-    text: "Showed up within the hour and had our burst pipe fixed before the water damage could spread. Truly a lifesaver. I cannot recommend them enough.",
-    author: "Sarah M.",
-    location: "Provo, UT",
-  },
-  {
-    text: "Honest pricing, clean work, and they did not leave a single mess behind. I have used a lot of plumbers over the years — these are the ones I am calling from now on.",
-    author: "James T.",
-    location: "Orem, UT",
-  },
-  {
-    text: "Our main drain had been slow for months and another company could not find the problem. Fixed in under 30 minutes. They explained exactly what was wrong and why.",
-    author: "Linda K.",
-    location: "Springville, UT",
-  },
-] as const;
+const marqueeItems = [
+  "Smash Burgers","BBQ Plates","Fresh Bowls","Find Us Today",
+  "Open Daily","Three Trucks","Street Made","Real Fire","Bold Flavors",
+];
 
 // =============================================================================
-// Section builders — each function owns exactly one section of the page
+// Section builders
 // =============================================================================
 
 const buildNavbar = (): string => `
-  <nav class="navbar" role="navigation" aria-label="Main navigation">
-    <div class="container">
-      <div class="navbar__inner">
-
-        <a href="#top" class="navbar__logo">${BUSINESS.name}</a>
-
-        <button
-          class="navbar__toggle"
-          aria-label="Toggle navigation"
-          aria-expanded="false"
-          onclick="
-            const nav = document.querySelector('.navbar__nav');
-            const open = nav.classList.toggle('is-open');
-            this.setAttribute('aria-expanded', open);
-          "
-        >
-          <span></span><span></span><span></span>
-        </button>
-
-        <ul class="navbar__nav" role="list">
-          <li><a href="#top">Home</a></li>
-          <li><a href="#services">Services</a></li>
-          <li><a href="#about">About</a></li>
-          <li><a href="#contact">Contact</a></li>
-        </ul>
-
-        <a href="${BUSINESS.phoneHref}" class="navbar__phone" aria-label="Call us at ${BUSINESS.phone}">
-          <span class="navbar__phone-icon" aria-hidden="true">☎</span>
-          <span class="navbar__phone-text">${BUSINESS.phone}</span>
-        </a>
-
-      </div>
+<nav class="navbar" role="navigation" aria-label="Main navigation">
+  <div class="container">
+    <div class="navbar__inner">
+      <a href="#top" class="navbar__logo">Three Fires <span>Kitchen</span></a>
+      <button class="navbar__toggle" aria-label="Toggle navigation" aria-expanded="false"
+        onclick="const n=document.querySelector('.navbar__nav');const o=n.classList.toggle('is-open');this.setAttribute('aria-expanded',o)">
+        <span></span><span></span><span></span>
+      </button>
+      <ul class="navbar__nav" role="list">
+        <li><a href="#trucks">The Trucks</a></li>
+        <li><a href="#schedule">Find Us</a></li>
+        <li><a href="#menu">Menu</a></li>
+        <li><a href="#story">Our Story</a></li>
+        <li><a href="#gallery">Gallery</a></li>
+      </ul>
+      <a href="#schedule" class="btn btn--fire">Find Us Today</a>
     </div>
-  </nav>
-`;
+  </div>
+</nav>`;
 
 const buildHero = (): string => `
-  <section class="hero" id="top" aria-label="Introduction">
-    <img
-      src="${IMAGES.hero}"
-      alt="Professional plumber working on residential pipe installation"
-      class="hero__bg"
-      loading="eager"
-      fetchpriority="high"
-    />
-    <div class="hero__overlay" aria-hidden="true"></div>
+<section class="hero" id="top" aria-label="Hero">
+  <div class="hero__left">
     <div class="container">
-      <div class="hero__content">
-        <span class="hero__eyebrow">Serving ${BUSINESS.area}</span>
-        <h1 class="hero__headline">${BUSINESS.name}</h1>
-        <p class="hero__subtext">
-          ${BUSINESS.tagline} Professional plumbing and drain services
-          you can count on — day or night, for every job big or small.
+      <div class="hero__left-content">
+        <p class="hero__eyebrow">Serving ${BUSINESS.area} Since ${BUSINESS.founded}</p>
+        <h1 class="hero__headline">
+          More Than<br>Food —<br><em>It's a Vibe.</em>
+        </h1>
+        <p class="hero__sub">
+          Find our trucks. Feel the flavor. Three kitchens on wheels,
+          one obsession: food that stops you in your tracks.
         </p>
         <div class="hero__actions">
-          <a href="${BUSINESS.phoneHref}" class="btn btn--primary">
-            Call ${BUSINESS.phone}
-          </a>
-          <a href="#contact" class="btn btn--ghost">Get a Free Quote</a>
+          <a href="#schedule" class="btn btn--fire">Find Us Today</a>
+          <a href="#story" class="btn btn--ghost">Watch Our Story</a>
         </div>
-      </div>
-    </div>
-  </section>
-`;
-
-const buildTrustBar = (): string => `
-  <div class="trust-bar" aria-label="Trust indicators">
-    <div class="container">
-      <div class="trust-bar__grid" role="list">
-
-        <div class="trust-item" role="listitem">
-          <span class="trust-item__value">${BUSINESS.yearsActive}</span>
-          <span class="trust-item__label">Years of<br>Experience</span>
-        </div>
-
-        <div class="trust-item" role="listitem">
-          <span class="trust-item__value">100%</span>
-          <span class="trust-item__label">Satisfaction<br>Guaranteed</span>
-        </div>
-
-        <div class="trust-item" role="listitem">
-          <span class="trust-item__value">24/7</span>
-          <span class="trust-item__label">Emergency<br>Service</span>
-        </div>
-
-        <div class="trust-item" role="listitem">
-          <span class="trust-item__value">★ 5</span>
-          <span class="trust-item__label">Customer<br>Rated</span>
-        </div>
-
       </div>
     </div>
   </div>
-`;
-
-const buildServices = (): string => `
-  <section class="section" id="services" aria-labelledby="services-title">
-    <div class="container">
-      <p class="section__eyebrow">What We Do</p>
-      <h2 class="section__title" id="services-title">
-        Complete plumbing services<br>for home and business.
-      </h2>
-      <p class="section__body">
-        From routine maintenance to emergency repairs, we handle every plumbing
-        need with the same standard of care and professionalism.
-      </p>
-
-      <div class="services-grid" role="list">
-        ${SERVICES.map((s, i) => `
-        <div class="service-card" role="listitem">
-          <p class="service-card__num">${String(i + 1).padStart(2, "0")}</p>
-          <h3 class="service-card__title">${s.title}</h3>
-          <p class="service-card__body">${s.body}</p>
-        </div>`).join("")}
-      </div>
-
+  <div class="hero__right" aria-hidden="true">
+    <div class="hero__img-ph">
+      <span class="hero__img-ph-label">[ Hero Photography ]</span>
     </div>
-  </section>
-`;
+  </div>
+</section>`;
+
+const buildMarquee = (): string => {
+  const items = [...marqueeItems, ...marqueeItems]
+    .map(t => `<span class="marquee__item">${t} <span class="marquee__sep">·</span></span>`)
+    .join("");
+  return `<div class="marquee" aria-hidden="true"><div class="marquee__track">${items}</div></div>`;
+};
 
 const buildAbout = (): string => `
-  <section class="section section--alt" id="about" aria-labelledby="about-title">
-    <div class="container">
-      <div class="about-grid">
-
-        <div class="about-img-wrap">
-          <img
-            src="${IMAGES.about}"
-            alt="Experienced plumber inspecting a residential drainage system"
-            loading="lazy"
-          />
-        </div>
-
-        <div>
-          <p class="section__eyebrow">Why Choose Us</p>
-          <h2 class="section__title" id="about-title">
-            Local experts you can actually trust.
-          </h2>
-          <p class="section__body">
-            We are a locally owned plumbing company serving ${BUSINESS.area}.
-            With ${BUSINESS.yearsActive} of hands-on experience, we have built
-            our reputation the honest way — one satisfied customer at a time.
-            We show up on time, explain what we find, and never leave a job
-            half-done.
-          </p>
-
-          <ul class="about-list" aria-label="Our commitments">
-            ${[
-              "Fully licensed, bonded, and insured",
-              "Upfront pricing — no surprise charges after the job",
-              "Guaranteed workmanship on every repair",
-              "Locally owned — not a franchise or call center",
-              "Clean, professional, and respectful of your property",
-            ].map(item => `
-            <li>
-              <span class="about-list__check" aria-hidden="true">✓</span>
-              ${item}
-            </li>`).join("")}
-          </ul>
-        </div>
-
+<section class="section" id="about" aria-labelledby="about-title">
+  <div class="container">
+    <div class="story-grid">
+      <div>
+        <p class="eyebrow">Our Story</p>
+        <h2 class="section-title" id="about-title">
+          One truck.<br>One dream.<br>Three fires.
+        </h2>
+        <p class="section-body" style="margin-bottom:16px">
+          It started with a beat-up trailer, a handful of recipes passed down
+          through the family, and an unshakeable belief that the best food
+          in any city shouldn't be hidden behind a reservation.
+        </p>
+        <p class="section-body" style="margin-bottom:32px">
+          Today we run three trucks across ${BUSINESS.area}, each with its own
+          personality and menu — but all sharing the same fire. Literally.
+        </p>
+        <a href="#story" class="btn btn--outline">Watch Our Story</a>
+      </div>
+      <div style="border-radius:calc(var(--r)*1.5);overflow:hidden;aspect-ratio:4/5;background:linear-gradient(140deg,#2C1A0A 0%,#7C2D12 55%,#EA580C 100%);display:flex;align-items:flex-end;padding:24px">
+        <span style="font-family:var(--fd);font-size:0.7rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.35)">[ Owner / Truck Photography ]</span>
       </div>
     </div>
-  </section>
-`;
+  </div>
+</section>`;
 
-const buildTestimonials = (): string => `
-  <section class="section" aria-labelledby="testimonials-title">
-    <div class="container">
-      <p class="section__eyebrow">Customer Reviews</p>
-      <h2 class="section__title" id="testimonials-title">What our customers say.</h2>
-
-      <div class="testimonials-grid" role="list">
-        ${TESTIMONIALS.map(t => `
-        <div class="testimonial" role="listitem">
-          <div class="testimonial__stars" aria-label="5 out of 5 stars">★★★★★</div>
-          <p class="testimonial__text">"${t.text}"</p>
-          <p class="testimonial__author">${t.author}</p>
-          <p class="testimonial__location">${t.location}</p>
-        </div>`).join("")}
+const buildStory = (): string => `
+<section class="section section--dark" id="story" aria-labelledby="story-title">
+  <div class="container">
+    <p class="eyebrow eyebrow--light">The Story</p>
+    <h2 class="section-title section-title--light" id="story-title" style="margin-bottom:48px">
+      Hear it from the source.
+    </h2>
+    <div class="story-grid">
+      <div>
+        <blockquote class="story-quote">
+          "This started with one truck and a dream — and an absolutely
+          insane amount of faith that people would show up."
+        </blockquote>
+        <p class="section-body section-body--light" style="margin-bottom:28px">
+          Watch the full story — how a family recipe turned into three trucks,
+          a loyal following, and a mission to bring real, bold food to the streets
+          of ${BUSINESS.area}.
+        </p>
+        <p class="section-body section-body--light" style="opacity:.6;font-size:.9rem">
+          — ${BUSINESS.name} founder
+        </p>
       </div>
-
+      <div class="video-wrap" role="region" aria-label="Story video placeholder">
+        <div class="video-wrap__overlay"></div>
+        <div class="video-wrap__play">
+          <div class="video-play-btn" aria-hidden="true">&#9654;</div>
+        </div>
+        <div class="video-wrap__meta">
+          <p class="video-wrap__title">Our Story — The Full Film</p>
+          <p class="video-wrap__sub">[ Video placeholder — embed YouTube or Vimeo here ]</p>
+        </div>
+      </div>
     </div>
-  </section>
-`;
+  </div>
+</section>`;
+
+const buildTrucks = (): string => `
+<section class="section section--alt" id="trucks" aria-labelledby="trucks-title">
+  <div class="container">
+    <p class="eyebrow">The Fleet</p>
+    <h2 class="section-title" id="trucks-title">Three trucks. One obsession.</h2>
+    <div class="trucks-grid" role="list">
+      ${TRUCKS.map(t => `
+      <div class="truck-card" role="listitem">
+        <div class="truck-card__img" style="background:${t.gradient}">
+          <span class="truck-card__img-label">[ Truck Photography ]</span>
+        </div>
+        <div class="truck-card__body">
+          <p class="truck-card__id">${t.id} / ${t.handle}</p>
+          <h3 class="truck-card__name">${t.name}</h3>
+          <p class="truck-card__specialty">${t.specialty}</p>
+          <p class="truck-card__desc">${t.body}</p>
+        </div>
+      </div>`).join("")}
+    </div>
+  </div>
+</section>`;
+
+const buildSchedule = (): string => {
+  const days = groupByDay();
+  return `
+<section class="section" id="schedule" aria-labelledby="schedule-title">
+  <div class="container">
+    <p class="eyebrow">Find Us</p>
+    <h2 class="section-title" id="schedule-title">Where to find us this week.</h2>
+    <p class="section-body" style="margin-bottom:0">
+      We move, so stay close. Check back weekly — locations update every Monday.
+    </p>
+    <div class="schedule-grid" role="list">
+      ${days.map(({ day, entries }) => `
+      <div class="schedule-day" role="listitem">
+        <div class="schedule-day__header">${day}</div>
+        <div class="schedule-day__entries">
+          ${entries.map(e => {
+            const badge = getTruckBadge(e.truck);
+            return `
+          <div class="schedule-entry">
+            <span class="schedule-badge" style="background:${badge.bg};color:${badge.color}">${e.truck}</span>
+            <p class="schedule-entry__location">${e.location}</p>
+            <p class="schedule-entry__address">${e.address}</p>
+            <p class="schedule-entry__time">⏱ ${e.time}</p>
+          </div>`;
+          }).join("")}
+        </div>
+      </div>`).join("")}
+    </div>
+  </div>
+</section>`;
+};
+
+const buildMenu = (): string => `
+<section class="section section--alt" id="menu" aria-labelledby="menu-title">
+  <div class="container">
+    <p class="eyebrow">The Menu</p>
+    <h2 class="section-title" id="menu-title">Signatures worth finding us for.</h2>
+    <div class="menu-grid" role="list">
+      ${MENU_ITEMS.map(item => `
+      <div class="menu-item" role="listitem">
+        <div class="menu-item__img" style="background:${item.gradient}">
+          <span class="menu-item__img-label">[ Food Photography ]</span>
+        </div>
+        <div class="menu-item__body">
+          <p class="menu-item__truck">${item.truck}</p>
+          <h3 class="menu-item__name">${item.name}</h3>
+          <p class="menu-item__desc">${item.desc}</p>
+          <p class="menu-item__price">${item.price}</p>
+        </div>
+      </div>`).join("")}
+    </div>
+  </div>
+</section>`;
+
+const buildGallery = (): string => `
+<section class="section" id="gallery" aria-labelledby="gallery-title">
+  <div class="container">
+    <p class="eyebrow">Gallery</p>
+    <h2 class="section-title" id="gallery-title">The food speaks for itself.</h2>
+    <div class="gallery-grid" role="list" aria-label="Food photography gallery">
+      ${GALLERY.map((g, i) => `
+      <div class="gallery-item" role="listitem">
+        <div class="gallery-ph" style="background:${g}" aria-label="Food photo placeholder ${i + 1}"></div>
+      </div>`).join("")}
+    </div>
+  </div>
+</section>`;
+
+const buildCTA = (): string => `
+<section class="section section--dark" aria-label="Call to action">
+  <div class="container" style="text-align:center">
+    <p class="eyebrow eyebrow--light" style="justify-content:center">Tonight</p>
+    <h2 class="section-title section-title--light" style="font-size:clamp(2.5rem,5vw,4rem);margin-bottom:20px">
+      Come find us tonight.
+    </h2>
+    <p class="section-body section-body--light" style="margin:0 auto 40px;text-align:center">
+      We're out there — rain or shine, weeknight or weekend.
+      Check today's schedule and we'll see you at the window.
+    </p>
+    <a href="#schedule" class="btn btn--fire" style="font-size:1.1rem;padding:16px 36px">See Today's Locations</a>
+  </div>
+</section>`;
 
 const buildContact = (): string => `
-  <section class="contact-cta" id="contact" aria-labelledby="contact-title">
-    <div class="container">
-      <div class="contact-cta__inner">
-
-        <div>
-          <p class="contact-cta__eyebrow">Ready to Get Started?</p>
-          <h2 class="contact-cta__title" id="contact-title">
-            Need a plumber<br>in ${BUSINESS.area}?
-          </h2>
-          <p class="contact-cta__sub">
-            Available 24 hours a day, 7 days a week.<br>
-            No hold music. No call centers. Just us.
-          </p>
+<section class="section section--dark" id="contact" aria-labelledby="contact-title">
+  <div class="container">
+    <div class="contact-inner">
+      <div>
+        <p class="eyebrow eyebrow--light">Get in Touch</p>
+        <h2 class="section-title section-title--light" id="contact-title" style="margin-bottom:24px">
+          Follow the fire.
+        </h2>
+        <p class="section-body section-body--light" style="margin-bottom:28px">
+          Follow us on social for real-time location drops, daily specials,
+          and behind-the-scenes content. We post before every shift.
+        </p>
+        <a href="mailto:${BUSINESS.email}" class="contact-email">${BUSINESS.email}</a>
+        <a href="${BUSINESS.phoneHref}" class="contact-phone">${BUSINESS.phone}</a>
+        <div class="social-links">
+          <a href="#" class="social-link" aria-label="Instagram">&#x1F4F7; Instagram</a>
+          <a href="#" class="social-link" aria-label="Facebook">&#x1F310; Facebook</a>
+          <a href="#" class="social-link" aria-label="TikTok">&#x1F3A5; TikTok</a>
         </div>
-
-        <div class="contact-cta__right">
-          <a href="${BUSINESS.phoneHref}" class="contact-cta__phone">${BUSINESS.phone}</a>
-          <a href="mailto:${BUSINESS.email}" class="contact-cta__email">${BUSINESS.email}</a>
-          <a href="${BUSINESS.phoneHref}" class="btn btn--primary">Call Now — We Answer</a>
-        </div>
-
+      </div>
+      <div class="contact-map-ph" aria-label="Map placeholder">
+        <span class="contact-map-ph__icon">&#128506;</span>
+        <span class="contact-map-ph__label">[ Map embed — Google Maps ]</span>
       </div>
     </div>
-  </section>
-`;
+  </div>
+</section>`;
 
 const buildFooter = (year: number): string => `
-  <footer class="footer" role="contentinfo">
-    <div class="container">
-      <div class="footer__inner">
-
-        <div class="footer__left">
-          <p class="footer__name">${BUSINESS.name}</p>
-          <p class="footer__copy">© ${year} ${BUSINESS.name}. All rights reserved.</p>
-        </div>
-
-        <nav class="footer__links" aria-label="Footer navigation">
-          <a href="#top">Home</a>
-          <a href="#services">Services</a>
-          <a href="#about">About</a>
-          <a href="#contact">Contact</a>
-        </nav>
-
+<footer class="footer" role="contentinfo">
+  <div class="container">
+    <div class="footer__inner">
+      <div>
+        <p class="footer__logo">Three Fires <span>Kitchen</span></p>
+        <p class="footer__copy">© ${year} ${BUSINESS.name}. All rights reserved.</p>
       </div>
+      <nav class="footer__links" aria-label="Footer navigation">
+        <a href="#trucks">The Trucks</a>
+        <a href="#schedule">Find Us</a>
+        <a href="#menu">Menu</a>
+        <a href="#story">Our Story</a>
+        <a href="#contact">Contact</a>
+      </nav>
     </div>
-  </footer>
-`;
+  </div>
+</footer>`;
 
 // =============================================================================
-// Page assembly — composes all sections into a complete HTML document
+// Page assembly
 // =============================================================================
 
 const buildPage = (): string => {
@@ -784,42 +757,38 @@ const buildPage = (): string => {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
   <title>${BUSINESS.name} — ${BUSINESS.area}</title>
-  <meta name="description" content="Professional plumbing and drain services in ${BUSINESS.area}. ${BUSINESS.tagline} Available 24/7 for emergencies." />
+  <meta name="description" content="${BUSINESS.tagline} Three food trucks serving ${BUSINESS.area}."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <style>${buildStyles()}</style>
 </head>
 <body>
-
   ${buildNavbar()}
-
   <main>
     ${buildHero()}
-    ${buildTrustBar()}
-    ${buildServices()}
+    ${buildMarquee()}
     ${buildAbout()}
-    ${buildTestimonials()}
+    ${buildStory()}
+    ${buildTrucks()}
+    ${buildSchedule()}
+    ${buildMenu()}
+    ${buildGallery()}
+    ${buildCTA()}
     ${buildContact()}
   </main>
-
   ${buildFooter(year)}
-
 </body>
 </html>`;
 };
 
 // =============================================================================
-// HTTP handler — single responsibility: serve the page on every request
+// HTTP handler & server
 // =============================================================================
 
 const handleRequest = (_req: Request): Response =>
-  new Response(buildPage(), {
-    headers: { "Content-Type": "text/html; charset=utf-8" },
-  });
-
-// =============================================================================
-// Server — entry point
-// =============================================================================
+  new Response(buildPage(), { headers: { "Content-Type": "text/html; charset=utf-8" } });
 
 Deno.serve(SERVER_CONFIG, handleRequest);
