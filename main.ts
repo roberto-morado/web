@@ -59,7 +59,7 @@ const TRUCKS = [
 // Weekly schedule
 // =============================================================================
 
-const SCHEDULE = [
+const DEFAULT_SCHEDULE = [
   { day:"Monday",    truck:"Fire One",   location:"Downtown Plaza",    address:"101 Main St",        time:"11:00 AM – 3:00 PM"  },
   { day:"Tuesday",   truck:"Fire Two",   location:"Riverside Park",    address:"88 River Walk",      time:"11:30 AM – 4:00 PM"  },
   { day:"Wednesday", truck:"Fire Three", location:"Midtown Market",    address:"210 Market Ave",     time:"11:00 AM – 3:30 PM"  },
@@ -91,6 +91,99 @@ const MENU_ITEMS = [
 // =============================================================================
 
 const SERVER_CONFIG = { port: 8000, hostname: "0.0.0.0" } as const;
+
+// =============================================================================
+// Types
+// =============================================================================
+
+type ScheduleEntry = {
+  id:       string;
+  day:      string;
+  truck:    string;
+  location: string;
+  address:  string;
+  time:     string;
+};
+
+// =============================================================================
+// Deno KV — schedule storage & session management
+// Run with: deno run --allow-net --allow-env main.ts
+// Set ADMIN_USER and ADMIN_PASS environment variables before starting
+// =============================================================================
+
+let _kv: Deno.Kv | null = null;
+const getKv = async (): Promise<Deno.Kv> => { if (!_kv) _kv = await Deno.openKv(); return _kv; };
+
+let _seeded = false;
+const ensureSeeded = async (): Promise<void> => {
+  if (_seeded) return;
+  const kv = await getKv();
+  const existing = await kv.get<ScheduleEntry[]>(["schedule"]);
+  if (existing.value === null) {
+    const seed: ScheduleEntry[] = DEFAULT_SCHEDULE.map(s => ({ ...s, id: crypto.randomUUID() }));
+    await kv.set(["schedule"], seed);
+  }
+  _seeded = true;
+};
+
+const getSchedule = async (): Promise<ScheduleEntry[]> => {
+  const kv = await getKv();
+  const r = await kv.get<ScheduleEntry[]>(["schedule"]);
+  return r.value ?? [];
+};
+
+const saveSchedule = async (entries: ScheduleEntry[]): Promise<void> => {
+  const kv = await getKv();
+  await kv.set(["schedule"], entries);
+};
+
+// =============================================================================
+// Auth — session tokens stored in KV, credentials from env vars
+// =============================================================================
+
+const SESSION_KEY = "twf_sess";
+
+/** Timing-safe string comparison to prevent credential timing attacks */
+const safeEq = (a: string, b: string): boolean => {
+  const ae = new TextEncoder().encode(a);
+  const be = new TextEncoder().encode(b);
+  if (ae.length !== be.length) return false;
+  let d = 0; for (let i = 0; i < ae.length; i++) d |= ae[i] ^ be[i];
+  return d === 0;
+};
+
+const createSession = async (): Promise<string> => {
+  const kv = await getKv();
+  const token = crypto.randomUUID();
+  await kv.set(["sessions", token], 1, { expireIn: 24 * 60 * 60 * 1000 });
+  return token;
+};
+
+const getToken = (req: Request): string | null =>
+  req.headers.get("cookie")?.match(new RegExp(`${SESSION_KEY}=([^;]+)`))?.[1] ?? null;
+
+const isAuthed = async (req: Request): Promise<boolean> => {
+  const token = getToken(req);
+  if (!token) return false;
+  const kv = await getKv();
+  return (await kv.get(["sessions", token])).value !== null;
+};
+
+const clearSession = async (req: Request): Promise<void> => {
+  const token = getToken(req);
+  if (!token) return;
+  const kv = await getKv();
+  await kv.delete(["sessions", token]);
+};
+
+const redirect = (to: string, cookie?: string): Response => {
+  const h = new Headers({ Location: to });
+  if (cookie) h.set("Set-Cookie", cookie);
+  return new Response(null, { status: 302, headers: h });
+};
+
+const html = (body: string, status = 200): Response =>
+  new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 
 const PALETTE = {
   bg:      "#FDFCFA",
@@ -455,16 +548,74 @@ const buildStyles = (): string => `
     .gallery-item { aspect-ratio: 4/3; }
     .gallery-item:nth-child(n) { grid-column: span 1; }
   }
+
+  /* ---- Admin: shared base ---- */
+  .adm { min-height: 100vh; background: #120D07; color: #F5EFE8; font-family: system-ui, Arial, sans-serif; }
+  .adm a { color: inherit; }
+
+  /* Login */
+  .lgn-wrap { min-height: 100vh; background: #120D07; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .lgn-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10); border-radius: 12px; padding: 48px 40px; width: 100%; max-width: 400px; }
+  .lgn-logo { font-family: var(--fd); font-weight: 700; font-size: 1rem; text-transform: uppercase; letter-spacing: .07em; color: rgba(255,255,255,.5); margin-bottom: 24px; display: block; }
+  .lgn-logo span { color: var(--accent); }
+  .lgn-title { font-family: var(--fd); font-size: 1.8rem; font-weight: 700; text-transform: uppercase; color: var(--white); margin-bottom: 6px; }
+  .lgn-sub { font-size: .88rem; color: rgba(255,255,255,.4); margin-bottom: 32px; }
+  .lgn-err { background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.3); color: #FCA5A5; border-radius: 6px; padding: 10px 14px; font-size: .88rem; margin-bottom: 20px; }
+  .lgn-form { display: flex; flex-direction: column; gap: 16px; }
+
+  /* Dashboard shell */
+  .db-header { background: #0A0705; border-bottom: 1px solid rgba(255,255,255,.08); padding: 0 32px; height: 60px; display: flex; align-items: center; gap: 16px; position: sticky; top: 0; z-index: 50; }
+  .db-header__logo { font-family: var(--fd); font-weight: 700; font-size: .95rem; text-transform: uppercase; letter-spacing: .06em; color: var(--white); text-decoration: none; }
+  .db-header__logo span { color: var(--accent); }
+  .db-header__title { font-size: .8rem; color: rgba(255,255,255,.35); letter-spacing: .08em; text-transform: uppercase; }
+  .db-main { max-width: 1100px; margin: 0 auto; padding: 40px 24px; display: flex; flex-direction: column; gap: 32px; }
+  .db-card { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 32px; }
+  .db-card__title { font-family: var(--fd); font-size: 1.1rem; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--amber); margin-bottom: 24px; }
+  .db-flash { padding: 12px 16px; border-radius: 6px; font-size: .88rem; margin-bottom: 0; }
+  .db-flash--ok { background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.3); color: #86EFAC; }
+  .db-flash--del { background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.3); color: #FCA5A5; }
+
+  /* Admin form fields */
+  .fld { display: flex; flex-direction: column; gap: 6px; }
+  .fld label { font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.45); }
+  .fld input, .fld select {
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 6px; padding: 10px 14px; color: #F5EFE8; font-size: .9rem;
+    outline: none; transition: border-color .2s; width: 100%;
+  }
+  .fld input:focus, .fld select:focus { border-color: var(--accent); }
+  .fld select option { background: #1C1108; }
+  .db-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; align-items: end; }
+
+  /* Admin buttons */
+  .abtn { display: inline-flex; align-items: center; justify-content: center; padding: 10px 20px; border-radius: 6px; font-weight: 600; font-size: .88rem; cursor: pointer; border: 2px solid transparent; transition: all .2s; text-decoration: none; font-family: inherit; }
+  .abtn--fire { background: var(--accent); color: var(--white); border-color: var(--accent); }
+  .abtn--fire:hover { background: #C93508; }
+  .abtn--ghost { background: transparent; color: rgba(255,255,255,.6); border-color: rgba(255,255,255,.2); }
+  .abtn--ghost:hover { color: var(--white); border-color: rgba(255,255,255,.5); }
+  .abtn--amber { background: transparent; color: var(--amber); border-color: var(--amber); padding: 6px 12px; font-size: .78rem; }
+  .abtn--amber:hover { background: var(--amber); color: #120D07; }
+  .abtn--danger { background: transparent; color: #EF4444; border-color: #EF4444; padding: 6px 12px; font-size: .78rem; }
+  .abtn--danger:hover { background: #EF4444; color: var(--white); }
+
+  /* Admin table */
+  .db-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .db-table th { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.4); padding: 10px 14px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.08); white-space: nowrap; }
+  .db-table td { padding: 13px 14px; border-bottom: 1px solid rgba(255,255,255,.05); vertical-align: middle; }
+  .db-table tr:last-child td { border-bottom: none; }
+  .db-table tr:hover td { background: rgba(255,255,255,.02); }
+  .db-tbl-actions { display: flex; gap: 8px; }
+  .db-badge { display: inline-block; font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 100px; white-space: nowrap; }
 `;
 
 // =============================================================================
 // Helpers
 // =============================================================================
 
-const groupByDay = () => {
+const groupByDay = (entries: ScheduleEntry[]) => {
   const order = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
   return order
-    .map(day => ({ day, entries: SCHEDULE.filter(s => s.day === day) }))
+    .map(day => ({ day, entries: entries.filter(s => s.day === day) }))
     .filter(d => d.entries.length > 0);
 };
 
@@ -617,8 +768,8 @@ const buildTrucks = (): string => `
   </div>
 </section>`;
 
-const buildSchedule = (): string => {
-  const days = groupByDay();
+const buildSchedule = (entries: ScheduleEntry[]): string => {
+  const days = groupByDay(entries);
   return `
 <section class="section" id="schedule" aria-labelledby="schedule-title">
   <div class="container">
@@ -752,8 +903,9 @@ const buildFooter = (year: number): string => `
 // Page assembly
 // =============================================================================
 
-const buildPage = (): string => {
-  const year = new Date().getFullYear();
+const buildPage = async (): Promise<string> => {
+  const year  = new Date().getFullYear();
+  const sched = await getSchedule();
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -773,7 +925,7 @@ const buildPage = (): string => {
     ${buildAbout()}
     ${buildStory()}
     ${buildTrucks()}
-    ${buildSchedule()}
+    ${buildSchedule(sched)}
     ${buildMenu()}
     ${buildGallery()}
     ${buildCTA()}
@@ -785,10 +937,242 @@ const buildPage = (): string => {
 };
 
 // =============================================================================
+// Admin — login & dashboard page builders
+// =============================================================================
+
+const FONT_LINK = `<link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet"/>`;
+
+const jsStr = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+
+const buildLoginPage = (error?: string): string => `<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Login — ${BUSINESS.name}</title>
+  ${FONT_LINK}
+  <style>${buildStyles()}</style>
+</head><body class="adm">
+<div class="lgn-wrap">
+  <div class="lgn-card">
+    <span class="lgn-logo">Three Fires <span>Kitchen</span></span>
+    <h1 class="lgn-title">Location Manager</h1>
+    <p class="lgn-sub">Administrator access only.</p>
+    ${error ? `<div class="lgn-err">${error}</div>` : ""}
+    <form method="POST" action="/login" class="lgn-form">
+      <div class="fld"><label for="u">Username</label>
+        <input type="text" name="user" id="u" autocomplete="username" required autofocus/>
+      </div>
+      <div class="fld"><label for="p">Password</label>
+        <input type="password" name="pass" id="p" autocomplete="current-password" required/>
+      </div>
+      <button type="submit" class="abtn abtn--fire" style="margin-top:8px">Sign In</button>
+    </form>
+  </div>
+</div>
+</body></html>`;
+
+const buildDashboard = (entries: ScheduleEntry[], flash?: string): string => {
+  const DAY_ORDER = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  const sorted = [...entries].sort((a, b) => {
+    const d = DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day);
+    return d !== 0 ? d : a.time.localeCompare(b.time);
+  });
+
+  const truckOptions = TRUCKS.map(t =>
+    `<option value="${t.name}">${t.name} — ${t.handle}</option>`).join("");
+  const dayOptions = DAY_ORDER.map(d =>
+    `<option value="${d}">${d}</option>`).join("");
+
+  const flashHtml = flash === "saved"
+    ? `<div class="db-flash db-flash--ok">✓ Location saved successfully.</div>`
+    : flash === "deleted"
+    ? `<div class="db-flash db-flash--del">Location removed.</div>`
+    : "";
+
+  const rows = sorted.map(e => {
+    const badge = getTruckBadge(e.truck);
+    const js = `editEntry('${jsStr(e.id)}','${jsStr(e.day)}','${jsStr(e.truck)}','${jsStr(e.location)}','${jsStr(e.address)}','${jsStr(e.time)}')`;
+    return `
+    <tr>
+      <td>${e.day}</td>
+      <td><span class="db-badge" style="background:${badge.bg};color:${badge.color}">${e.truck}</span></td>
+      <td>${e.location}</td>
+      <td style="color:rgba(255,255,255,.55)">${e.address}</td>
+      <td style="color:rgba(255,255,255,.55)">${e.time}</td>
+      <td>
+        <div class="db-tbl-actions">
+          <button type="button" class="abtn abtn--amber" onclick="${js}">Edit</button>
+          <form method="POST" action="/dashboard/delete" style="display:inline"
+            onsubmit="return confirm('Remove this location?')">
+            <input type="hidden" name="id" value="${e.id}"/>
+            <button type="submit" class="abtn abtn--danger">Delete</button>
+          </form>
+        </div>
+      </td>
+    </tr>`;
+  }).join("");
+
+  return `<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Dashboard — ${BUSINESS.name}</title>
+  ${FONT_LINK}
+  <style>${buildStyles()}</style>
+</head><body class="adm">
+
+<header class="db-header">
+  <a href="/dashboard" class="db-header__logo">Three Fires <span>Kitchen</span></a>
+  <span class="db-header__title">Location Manager</span>
+  <form method="POST" action="/logout" style="margin-left:auto">
+    <button type="submit" class="abtn abtn--ghost" style="font-size:.8rem;padding:7px 14px">Log Out</button>
+  </form>
+</header>
+
+<main class="db-main">
+  ${flashHtml}
+
+  <div class="db-card">
+    <h2 class="db-card__title" id="form-title">Add Location</h2>
+    <form method="POST" action="/dashboard/save" id="entry-form">
+      <input type="hidden" name="id" id="form-id"/>
+      <div class="db-form-grid">
+        <div class="fld"><label for="form-day">Day</label>
+          <select name="day" id="form-day" required>${dayOptions}</select></div>
+        <div class="fld"><label for="form-truck">Truck</label>
+          <select name="truck" id="form-truck" required>${truckOptions}</select></div>
+        <div class="fld"><label for="form-location">Location Name</label>
+          <input type="text" name="location" id="form-location" placeholder="e.g. Downtown Plaza" required/></div>
+        <div class="fld"><label for="form-address">Address</label>
+          <input type="text" name="address" id="form-address" placeholder="e.g. 101 Main St" required/></div>
+        <div class="fld"><label for="form-time">Hours</label>
+          <input type="text" name="time" id="form-time" placeholder="e.g. 11:00 AM – 3:00 PM" required/></div>
+        <div class="fld" style="display:flex;gap:10px;align-items:flex-end">
+          <button type="submit" class="abtn abtn--fire" id="form-submit">Add Location</button>
+          <button type="button" class="abtn abtn--ghost" id="cancel-btn"
+            style="display:none" onclick="cancelEdit()">Cancel</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="db-card">
+    <h2 class="db-card__title">Schedule — ${entries.length} ${entries.length === 1 ? "entry" : "entries"}</h2>
+    ${entries.length === 0
+      ? `<p style="color:rgba(255,255,255,.4);font-size:.9rem">No locations yet. Add one above.</p>`
+      : `<div style="overflow-x:auto">
+    <table class="db-table">
+      <thead><tr>
+        <th>Day</th><th>Truck</th><th>Location</th><th>Address</th><th>Hours</th><th>Actions</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>`}
+  </div>
+</main>
+
+<script>
+function editEntry(id,day,truck,location,address,time){
+  document.getElementById('form-id').value=id;
+  document.getElementById('form-day').value=day;
+  document.getElementById('form-truck').value=truck;
+  document.getElementById('form-location').value=location;
+  document.getElementById('form-address').value=address;
+  document.getElementById('form-time').value=time;
+  document.getElementById('form-title').textContent='Edit Location';
+  document.getElementById('form-submit').textContent='Save Changes';
+  document.getElementById('cancel-btn').style.display='inline-flex';
+  document.getElementById('entry-form').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function cancelEdit(){
+  document.getElementById('entry-form').reset();
+  document.getElementById('form-id').value='';
+  document.getElementById('form-title').textContent='Add Location';
+  document.getElementById('form-submit').textContent='Add Location';
+  document.getElementById('cancel-btn').style.display='none';
+}
+</script>
+</body></html>`;
+};
+
+// =============================================================================
 // HTTP handler & server
 // =============================================================================
 
-const handleRequest = (_req: Request): Response =>
-  new Response(buildPage(), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+const handleRequest = async (req: Request): Promise<Response> => {
+  await ensureSeeded();
+  const url = new URL(req.url);
+  const path = url.pathname;
+
+  // GET /login
+  if (req.method === "GET" && path === "/login") {
+    if (await isAuthed(req)) return redirect("/dashboard");
+    return html(buildLoginPage());
+  }
+
+  // POST /login
+  if (req.method === "POST" && path === "/login") {
+    const form = await req.formData();
+    const user = (form.get("username") ?? "").toString();
+    const pass = (form.get("password") ?? "").toString();
+    const envUser = Deno.env.get("ADMIN_USER") ?? "";
+    const envPass = Deno.env.get("ADMIN_PASS") ?? "";
+    if (safeEq(user, envUser) && safeEq(pass, envPass)) {
+      const token = await createSession();
+      const cookie = `${SESSION_KEY}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`;
+      return redirect("/dashboard", cookie);
+    }
+    return html(buildLoginPage("Invalid username or password."), 401);
+  }
+
+  // POST /logout
+  if (req.method === "POST" && path === "/logout") {
+    await clearSession(req);
+    const cookie = `${SESSION_KEY}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+    return redirect("/login", cookie);
+  }
+
+  // GET /dashboard
+  if (req.method === "GET" && path === "/dashboard") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const entries = await getSchedule();
+    return html(buildDashboard(entries));
+  }
+
+  // POST /dashboard/save (add or edit)
+  if (req.method === "POST" && path === "/dashboard/save") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const form = await req.formData();
+    const id = (form.get("id") ?? "").toString().trim();
+    const entry: ScheduleEntry = {
+      id: id || crypto.randomUUID(),
+      day: (form.get("day") ?? "").toString(),
+      truck: (form.get("truck") ?? "").toString(),
+      location: (form.get("location") ?? "").toString(),
+      address: (form.get("address") ?? "").toString(),
+      time: (form.get("time") ?? "").toString(),
+    };
+    const entries = await getSchedule();
+    if (id) {
+      const idx = entries.findIndex(e => e.id === id);
+      if (idx >= 0) entries[idx] = entry; else entries.push(entry);
+    } else {
+      entries.push(entry);
+    }
+    await saveSchedule(entries);
+    return redirect("/dashboard");
+  }
+
+  // POST /dashboard/delete
+  if (req.method === "POST" && path === "/dashboard/delete") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const form = await req.formData();
+    const id = (form.get("id") ?? "").toString();
+    const entries = (await getSchedule()).filter(e => e.id !== id);
+    await saveSchedule(entries);
+    return redirect("/dashboard");
+  }
+
+  // Public site (all other routes)
+  return html(await buildPage());
+};
 
 Deno.serve(SERVER_CONFIG, handleRequest);
