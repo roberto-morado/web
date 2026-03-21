@@ -122,6 +122,7 @@ type SiteSettings = {
   instagram:   string; // handle without @, e.g. "threefireskitchen"
   facebook:    string; // page slug, e.g. "threefireskitchen"
   accentColor: string; // hex, e.g. "#E8420A"
+  city:        string; // appended to Maps queries, e.g. "Austin, TX"
 };
 
 // =============================================================================
@@ -160,6 +161,7 @@ const ensureSeeded = async (): Promise<void> => {
       instagram:   BUSINESS.instagram,
       facebook:    BUSINESS.facebook,
       accentColor: PALETTE.accent,
+      city:        "",
     } satisfies SiteSettings);
   }
   _seeded = true;
@@ -994,7 +996,7 @@ const buildTrucks = (trucks: TruckEntry[]): string => `
   </div>
 </section>`;
 
-const buildSchedule = (entries: ScheduleEntry[], trucks: TruckEntry[]): string => {
+const buildSchedule = (entries: ScheduleEntry[], trucks: TruckEntry[], city = ""): string => {
   const days = groupByDay(entries);
   return `
 <section class="section" id="schedule" aria-labelledby="schedule-title">
@@ -1016,7 +1018,7 @@ const buildSchedule = (entries: ScheduleEntry[], trucks: TruckEntry[]): string =
             <span class="schedule-badge" style="background:${badge.bg};color:${badge.color}">${e.truck}</span>
             <p class="schedule-entry__location">${e.location}</p>
             <a class="schedule-entry__address"
-              href="https://maps.google.com/maps?q=${encodeURIComponent(e.address)}"
+              href="https://maps.google.com/maps?q=${encodeURIComponent(city ? `${e.address}, ${city}` : e.address)}"
               target="_blank" rel="noopener">${e.address} ↗</a>
             <p class="schedule-entry__time">⏱ ${e.time}</p>
           </div>`;
@@ -1170,7 +1172,7 @@ const buildPage = async (): Promise<string> => {
     ${buildAbout()}
     ${buildStory(story.videoUrl)}
     ${buildTrucks(trucks)}
-    ${buildSchedule(sched, trucks)}
+    ${buildSchedule(sched, trucks, settings.city)}
     ${buildMenu(menuItems)}
     ${buildGallery(gallery)}
     ${buildCTA()}
@@ -1438,6 +1440,11 @@ const buildDashboard = (
         <div class="fld" style="grid-column:1/-1"><label>Tagline</label>
           <input type="text" name="tagline" value="${jsStr(settings.tagline)}"
             placeholder="Bold Flavors. Real Fire. Street Made." required/></div>
+        <div class="fld"><label>City / Area</label>
+          <input type="text" name="city" value="${jsStr(settings.city ?? "")}"
+            placeholder="Austin, TX"/>
+          <p style="font-size:.75rem;color:rgba(255,255,255,.3);margin-top:4px">Appended to every schedule address when linking to Google Maps.</p>
+        </div>
         <div class="fld"><label>Instagram Handle</label>
           <input type="text" name="instagram" value="${jsStr(settings.instagram)}"
             placeholder="threefireskitchen"/></div>
@@ -1907,6 +1914,7 @@ const handleRequest = async (req: Request): Promise<Response> => {
       tagline:     (form.get("tagline")   ?? "").toString().trim(),
       instagram:   (form.get("instagram") ?? "").toString().trim().replace(/^@/, ""),
       facebook:    (form.get("facebook")  ?? "").toString().trim(),
+      city:        (form.get("city")      ?? "").toString().trim(),
       accentColor: existing.accentColor || PALETTE.accent,
     };
     await saveSettings(s);
