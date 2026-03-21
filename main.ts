@@ -1526,8 +1526,13 @@ const handleRequest = async (req: Request): Promise<Response> => {
     const imgFile = form.get("image_file");
     if (imgFile instanceof File && imgFile.size > 0) {
       const buf = await imgFile.arrayBuffer();
-      const b64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
-      image = `data:${imgFile.type};base64,${b64}`;
+      const bytes = new Uint8Array(buf);
+      let binary = "";
+      const CHUNK = 8192;
+      for (let i = 0; i < bytes.length; i += CHUNK) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+      }
+      image = `data:${imgFile.type};base64,${btoa(binary)}`;
     }
     const entry: MenuItem = {
       id: id || crypto.randomUUID(),
