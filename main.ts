@@ -209,16 +209,39 @@ const saveMenu = async (entries: MenuItem[]): Promise<void> => {
   await (await getKv()).set(["menu"], entries);
 };
 
-// Images are stored separately so they don't bloat the menu array value
+// Images are stored in 60 KB chunks so each value stays under KV's 64 KB limit.
+// A typical compressed food photo (600 px, JPEG 0.72) is 1–2 chunks.
+const IMG_CHUNK = 60_000; // chars — safely under 64 KB with V8 serialization overhead
+
 const getMenuImage = async (id: string): Promise<string> => {
-  const r = await (await getKv()).get<string>(["menu_image", id]);
-  return r.value ?? "";
+  const kv = await getKv();
+  const nr = await kv.get<number>(["menu_image", id, "n"]);
+  if (!nr.value) return "";
+  const chunks = await Promise.all(
+    Array.from({ length: nr.value }, (_, i) =>
+      kv.get<string>(["menu_image", id, i]).then(r => r.value ?? "")
+    )
+  );
+  return chunks.join("");
 };
 const saveMenuImage = async (id: string, data: string): Promise<void> => {
-  await (await getKv()).set(["menu_image", id], data);
+  const kv = await getKv();
+  const count = Math.ceil(data.length / IMG_CHUNK);
+  await Promise.all([
+    ...Array.from({ length: count }, (_, i) =>
+      kv.set(["menu_image", id, i], data.slice(i * IMG_CHUNK, (i + 1) * IMG_CHUNK))
+    ),
+    kv.set(["menu_image", id, "n"], count),
+  ]);
 };
 const deleteMenuImage = async (id: string): Promise<void> => {
-  await (await getKv()).delete(["menu_image", id]);
+  const kv = await getKv();
+  const nr = await kv.get<number>(["menu_image", id, "n"]);
+  if (!nr.value) return;
+  const tx = kv.atomic();
+  for (let i = 0; i < nr.value; i++) tx.delete(["menu_image", id, i]);
+  tx.delete(["menu_image", id, "n"]);
+  await tx.commit();
 };
 
 // =============================================================================
