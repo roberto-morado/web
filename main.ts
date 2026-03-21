@@ -28,32 +28,35 @@ const BUSINESS = {
 // Trucks
 // =============================================================================
 
-const TRUCKS = [
+const DEFAULT_TRUCKS = [
   {
-    id:        "01",
-    name:      "Fire One",
-    handle:    "The Original",
-    specialty: "Smash Burgers & Loaded Fries",
-    body:      "Where it all started. Double smash patties, hand-cut fries, and the sauce that made us famous on the street.",
-    gradient:  "linear-gradient(140deg,#7C2D12 0%,#EA580C 60%,#F5A523 100%)",
+    name:       "Fire One",
+    handle:     "The Original",
+    specialty:  "Smash Burgers & Loaded Fries",
+    body:       "Where it all started. Double smash patties, hand-cut fries, and the sauce that made us famous on the street.",
+    gradient:   "linear-gradient(140deg,#7C2D12 0%,#EA580C 60%,#F5A523 100%)",
+    badgeBg:    "#FEE2E2",
+    badgeColor: "#9A1515",
   },
   {
-    id:        "02",
-    name:      "Fire Two",
-    handle:    "The Pit",
-    specialty: "Slow Smoked BBQ & Plates",
-    body:      "Low and slow, every single day. Brisket, ribs, pulled pork — the kind of BBQ that takes patience and tastes like it.",
-    gradient:  "linear-gradient(140deg,#450A0A 0%,#991B1B 60%,#B45309 100%)",
+    name:       "Fire Two",
+    handle:     "The Pit",
+    specialty:  "Slow Smoked BBQ & Plates",
+    body:       "Low and slow, every single day. Brisket, ribs, pulled pork — the kind of BBQ that takes patience and tastes like it.",
+    gradient:   "linear-gradient(140deg,#450A0A 0%,#991B1B 60%,#B45309 100%)",
+    badgeBg:    "#FEF3C7",
+    badgeColor: "#92400E",
   },
   {
-    id:        "03",
-    name:      "Fire Three",
-    handle:    "The Garden",
-    specialty: "Fresh Bowls, Wraps & Greens",
-    body:      "All the flavor, none of the bun. Built for people who want something bold, fresh, and made with real ingredients.",
-    gradient:  "linear-gradient(140deg,#052E16 0%,#15803D 60%,#CA8A04 100%)",
+    name:       "Fire Three",
+    handle:     "The Garden",
+    specialty:  "Fresh Bowls, Wraps & Greens",
+    body:       "All the flavor, none of the bun. Built for people who want something bold, fresh, and made with real ingredients.",
+    gradient:   "linear-gradient(140deg,#052E16 0%,#15803D 60%,#CA8A04 100%)",
+    badgeBg:    "#DCFCE7",
+    badgeColor: "#15803D",
   },
-] as const;
+];
 
 // =============================================================================
 // Weekly schedule
@@ -77,14 +80,14 @@ const DEFAULT_SCHEDULE = [
 // Menu highlights
 // =============================================================================
 
-const MENU_ITEMS = [
-  { name:"The OG Smash",     truck:"Fire One",   price:"$13", desc:"Double smash patty, American cheese, house pickles, special sauce.",           gradient:"linear-gradient(140deg,#92400E,#EA580C)" },
-  { name:"Brisket Plate",    truck:"Fire Two",   price:"$18", desc:"12-hour smoked brisket, two sides, pickled onion, Texas toast.",               gradient:"linear-gradient(140deg,#78350F,#B45309)" },
-  { name:"Harvest Bowl",     truck:"Fire Three", price:"$14", desc:"Roasted grains, charred greens, tahini, crispy chickpea, hot honey.",          gradient:"linear-gradient(140deg,#14532D,#65A30D)" },
-  { name:"Fire Fries",       truck:"Fire One",   price:"$8",  desc:"Twice-cooked, fire-spiced, parmesan dusted. Served with comeback sauce.",      gradient:"linear-gradient(140deg,#B45309,#F59E0B)" },
-  { name:"Pulled Pork Wrap", truck:"Fire Two",   price:"$15", desc:"Slow-pulled shoulder, house slaw, jalapeño aioli, toasted flour tortilla.",    gradient:"linear-gradient(140deg,#881337,#E11D48)" },
-  { name:"Street Taco Trio", truck:"Fire Three", price:"$12", desc:"Three street tacos, choice of protein, fresh pico, crema, lime.",             gradient:"linear-gradient(140deg,#713F12,#CA8A04)" },
-] as const;
+const DEFAULT_MENU = [
+  { truck:"Fire One",   name:"The OG Smash",     price:"$13", desc:"Double smash patty, American cheese, house pickles, special sauce.",           gradient:"linear-gradient(140deg,#92400E,#EA580C)" },
+  { truck:"Fire Two",   name:"Brisket Plate",    price:"$18", desc:"12-hour smoked brisket, two sides, pickled onion, Texas toast.",               gradient:"linear-gradient(140deg,#78350F,#B45309)" },
+  { truck:"Fire Three", name:"Harvest Bowl",     price:"$14", desc:"Roasted grains, charred greens, tahini, crispy chickpea, hot honey.",          gradient:"linear-gradient(140deg,#14532D,#65A30D)" },
+  { truck:"Fire One",   name:"Fire Fries",       price:"$8",  desc:"Twice-cooked, fire-spiced, parmesan dusted. Served with comeback sauce.",      gradient:"linear-gradient(140deg,#B45309,#F59E0B)" },
+  { truck:"Fire Two",   name:"Pulled Pork Wrap", price:"$15", desc:"Slow-pulled shoulder, house slaw, jalapeño aioli, toasted flour tortilla.",    gradient:"linear-gradient(140deg,#881337,#E11D48)" },
+  { truck:"Fire Three", name:"Street Taco Trio", price:"$12", desc:"Three street tacos, choice of protein, fresh pico, crema, lime.",             gradient:"linear-gradient(140deg,#713F12,#CA8A04)" },
+];
 
 // =============================================================================
 // Server & palette
@@ -105,6 +108,26 @@ type ScheduleEntry = {
   time:     string;
 };
 
+type TruckEntry = {
+  id:        string;
+  name:      string;
+  handle:    string;
+  specialty: string;
+  body:      string;
+  gradient:  string;
+  badgeBg:   string;
+  badgeColor:string;
+};
+
+type MenuItem = {
+  id:       string;
+  truck:    string;
+  name:     string;
+  desc:     string;
+  price:    string;
+  gradient: string;
+};
+
 // =============================================================================
 // Deno KV — schedule storage & session management
 // Run with: deno run --allow-net --allow-env main.ts
@@ -118,23 +141,45 @@ let _seeded = false;
 const ensureSeeded = async (): Promise<void> => {
   if (_seeded) return;
   const kv = await getKv();
-  const existing = await kv.get<ScheduleEntry[]>(["schedule"]);
-  if (existing.value === null) {
-    const seed: ScheduleEntry[] = DEFAULT_SCHEDULE.map(s => ({ ...s, id: crypto.randomUUID() }));
-    await kv.set(["schedule"], seed);
+  const [existingSched, existingTrucks, existingMenu] = await Promise.all([
+    kv.get<ScheduleEntry[]>(["schedule"]),
+    kv.get<TruckEntry[]>(["trucks"]),
+    kv.get<MenuItem[]>(["menu"]),
+  ]);
+  if (existingSched.value === null) {
+    await kv.set(["schedule"], DEFAULT_SCHEDULE.map(s => ({ ...s, id: crypto.randomUUID() })));
+  }
+  if (existingTrucks.value === null) {
+    await kv.set(["trucks"], DEFAULT_TRUCKS.map(t => ({ ...t, id: crypto.randomUUID() })));
+  }
+  if (existingMenu.value === null) {
+    await kv.set(["menu"], DEFAULT_MENU.map(m => ({ ...m, id: crypto.randomUUID() })));
   }
   _seeded = true;
 };
 
 const getSchedule = async (): Promise<ScheduleEntry[]> => {
   const kv = await getKv();
-  const r = await kv.get<ScheduleEntry[]>(["schedule"]);
-  return r.value ?? [];
+  return (await kv.get<ScheduleEntry[]>(["schedule"])).value ?? [];
+};
+const saveSchedule = async (entries: ScheduleEntry[]): Promise<void> => {
+  await (await getKv()).set(["schedule"], entries);
 };
 
-const saveSchedule = async (entries: ScheduleEntry[]): Promise<void> => {
+const getTrucks = async (): Promise<TruckEntry[]> => {
   const kv = await getKv();
-  await kv.set(["schedule"], entries);
+  return (await kv.get<TruckEntry[]>(["trucks"])).value ?? [];
+};
+const saveTrucks = async (entries: TruckEntry[]): Promise<void> => {
+  await (await getKv()).set(["trucks"], entries);
+};
+
+const getMenu = async (): Promise<MenuItem[]> => {
+  const kv = await getKv();
+  return (await kv.get<MenuItem[]>(["menu"])).value ?? [];
+};
+const saveMenu = async (entries: MenuItem[]): Promise<void> => {
+  await (await getKv()).set(["menu"], entries);
 };
 
 // =============================================================================
@@ -197,12 +242,11 @@ const PALETTE = {
   text:    "#1C1108",
 } as const;
 
-// Truck badge colors used in the schedule section
-const getTruckBadge = (name: string): { bg: string; color: string } => ({
-  "Fire One":   { bg:"#FEE2E2", color:"#9A1515" },
-  "Fire Two":   { bg:"#FEF3C7", color:"#92400E" },
-  "Fire Three": { bg:"#DCFCE7", color:"#15803D" },
-}[name] ?? { bg:"#F3F4F6", color:"#374151" });
+// Truck badge colors looked up from live KV trucks
+const getTruckBadge = (name: string, trucks: TruckEntry[]): { bg: string; color: string } => {
+  const t = trucks.find(t => t.name === name);
+  return t ? { bg: t.badgeBg, color: t.badgeColor } : { bg:"#F3F4F6", color:"#374151" };
+};
 
 // Gallery placeholder gradients
 const GALLERY = [
@@ -565,9 +609,12 @@ const buildStyles = (): string => `
 
   /* Dashboard shell */
   .db-header { background: #0A0705; border-bottom: 1px solid rgba(255,255,255,.08); padding: 0 32px; height: 60px; display: flex; align-items: center; gap: 16px; position: sticky; top: 0; z-index: 50; }
-  .db-header__logo { font-family: var(--fd); font-weight: 700; font-size: .95rem; text-transform: uppercase; letter-spacing: .06em; color: var(--white); text-decoration: none; }
+  .db-header__logo { font-family: var(--fd); font-weight: 700; font-size: .95rem; text-transform: uppercase; letter-spacing: .06em; color: var(--white); text-decoration: none; white-space: nowrap; }
   .db-header__logo span { color: var(--accent); }
-  .db-header__title { font-size: .8rem; color: rgba(255,255,255,.35); letter-spacing: .08em; text-transform: uppercase; }
+  .db-tab-nav { display: flex; gap: 4px; }
+  .db-tab { font-family: var(--fd); font-size: .78rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 6px 14px; border-radius: 6px; text-decoration: none; color: rgba(255,255,255,.45); transition: all .15s; }
+  .db-tab:hover { color: rgba(255,255,255,.75); background: rgba(255,255,255,.06); }
+  .db-tab--active { color: var(--amber); background: rgba(245,165,35,.1); }
   .db-main { max-width: 1100px; margin: 0 auto; padding: 40px 24px; display: flex; flex-direction: column; gap: 32px; }
   .db-card { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 32px; }
   .db-card__title { font-family: var(--fd); font-size: 1.1rem; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--amber); margin-bottom: 24px; }
@@ -746,19 +793,19 @@ const buildStory = (): string => `
   </div>
 </section>`;
 
-const buildTrucks = (): string => `
+const buildTrucks = (trucks: TruckEntry[]): string => `
 <section class="section section--alt" id="trucks" aria-labelledby="trucks-title">
   <div class="container">
     <p class="eyebrow">The Fleet</p>
     <h2 class="section-title" id="trucks-title">Three trucks. One obsession.</h2>
     <div class="trucks-grid" role="list">
-      ${TRUCKS.map(t => `
+      ${trucks.map((t, i) => `
       <div class="truck-card" role="listitem">
         <div class="truck-card__img" style="background:${t.gradient}">
           <span class="truck-card__img-label">[ Truck Photography ]</span>
         </div>
         <div class="truck-card__body">
-          <p class="truck-card__id">${t.id} / ${t.handle}</p>
+          <p class="truck-card__id">${String(i + 1).padStart(2,"0")} / ${t.handle}</p>
           <h3 class="truck-card__name">${t.name}</h3>
           <p class="truck-card__specialty">${t.specialty}</p>
           <p class="truck-card__desc">${t.body}</p>
@@ -768,7 +815,7 @@ const buildTrucks = (): string => `
   </div>
 </section>`;
 
-const buildSchedule = (entries: ScheduleEntry[]): string => {
+const buildSchedule = (entries: ScheduleEntry[], trucks: TruckEntry[]): string => {
   const days = groupByDay(entries);
   return `
 <section class="section" id="schedule" aria-labelledby="schedule-title">
@@ -784,7 +831,7 @@ const buildSchedule = (entries: ScheduleEntry[]): string => {
         <div class="schedule-day__header">${day}</div>
         <div class="schedule-day__entries">
           ${entries.map(e => {
-            const badge = getTruckBadge(e.truck);
+            const badge = getTruckBadge(e.truck, trucks);
             return `
           <div class="schedule-entry">
             <span class="schedule-badge" style="background:${badge.bg};color:${badge.color}">${e.truck}</span>
@@ -800,13 +847,13 @@ const buildSchedule = (entries: ScheduleEntry[]): string => {
 </section>`;
 };
 
-const buildMenu = (): string => `
+const buildMenu = (items: MenuItem[]): string => `
 <section class="section section--alt" id="menu" aria-labelledby="menu-title">
   <div class="container">
     <p class="eyebrow">The Menu</p>
     <h2 class="section-title" id="menu-title">Signatures worth finding us for.</h2>
     <div class="menu-grid" role="list">
-      ${MENU_ITEMS.map(item => `
+      ${items.map(item => `
       <div class="menu-item" role="listitem">
         <div class="menu-item__img" style="background:${item.gradient}">
           <span class="menu-item__img-label">[ Food Photography ]</span>
@@ -905,7 +952,7 @@ const buildFooter = (year: number): string => `
 
 const buildPage = async (): Promise<string> => {
   const year  = new Date().getFullYear();
-  const sched = await getSchedule();
+  const [sched, trucks, menuItems] = await Promise.all([getSchedule(), getTrucks(), getMenu()]);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -924,9 +971,9 @@ const buildPage = async (): Promise<string> => {
     ${buildMarquee()}
     ${buildAbout()}
     ${buildStory()}
-    ${buildTrucks()}
-    ${buildSchedule(sched)}
-    ${buildMenu()}
+    ${buildTrucks(trucks)}
+    ${buildSchedule(sched, trucks)}
+    ${buildMenu(menuItems)}
     ${buildGallery()}
     ${buildCTA()}
     ${buildContact()}
@@ -971,46 +1018,211 @@ const buildLoginPage = (error?: string): string => `<!DOCTYPE html>
 </div>
 </body></html>`;
 
-const buildDashboard = (entries: ScheduleEntry[], flash?: string): string => {
+const buildDashboard = (
+  entries: ScheduleEntry[],
+  trucks: TruckEntry[],
+  menuItems: MenuItem[],
+  activeTab: "locations" | "trucks" | "menu" = "locations",
+  flash?: string,
+): string => {
   const DAY_ORDER = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-  const sorted = [...entries].sort((a, b) => {
+
+  const flashHtml = flash === "saved"
+    ? `<div class="db-flash db-flash--ok">✓ Saved successfully.</div>`
+    : flash === "deleted"
+    ? `<div class="db-flash db-flash--del">Entry removed.</div>`
+    : "";
+
+  // ── Locations tab ─────────────────────────────────────────────────────────
+  const truckOptions = trucks.map(t =>
+    `<option value="${t.name}">${t.name} — ${t.handle}</option>`).join("");
+  const dayOptions = DAY_ORDER.map(d => `<option value="${d}">${d}</option>`).join("");
+
+  const sortedSched = [...entries].sort((a, b) => {
     const d = DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day);
     return d !== 0 ? d : a.time.localeCompare(b.time);
   });
-
-  const truckOptions = TRUCKS.map(t =>
-    `<option value="${t.name}">${t.name} — ${t.handle}</option>`).join("");
-  const dayOptions = DAY_ORDER.map(d =>
-    `<option value="${d}">${d}</option>`).join("");
-
-  const flashHtml = flash === "saved"
-    ? `<div class="db-flash db-flash--ok">✓ Location saved successfully.</div>`
-    : flash === "deleted"
-    ? `<div class="db-flash db-flash--del">Location removed.</div>`
-    : "";
-
-  const rows = sorted.map(e => {
-    const badge = getTruckBadge(e.truck);
-    const js = `editEntry('${jsStr(e.id)}','${jsStr(e.day)}','${jsStr(e.truck)}','${jsStr(e.location)}','${jsStr(e.address)}','${jsStr(e.time)}')`;
-    return `
-    <tr>
+  const schedRows = sortedSched.map(e => {
+    const badge = getTruckBadge(e.truck, trucks);
+    const js = `fillSched('${jsStr(e.id)}','${jsStr(e.day)}','${jsStr(e.truck)}','${jsStr(e.location)}','${jsStr(e.address)}','${jsStr(e.time)}')`;
+    return `<tr>
       <td>${e.day}</td>
       <td><span class="db-badge" style="background:${badge.bg};color:${badge.color}">${e.truck}</span></td>
       <td>${e.location}</td>
       <td style="color:rgba(255,255,255,.55)">${e.address}</td>
       <td style="color:rgba(255,255,255,.55)">${e.time}</td>
-      <td>
-        <div class="db-tbl-actions">
-          <button type="button" class="abtn abtn--amber" onclick="${js}">Edit</button>
-          <form method="POST" action="/dashboard/delete" style="display:inline"
-            onsubmit="return confirm('Remove this location?')">
-            <input type="hidden" name="id" value="${e.id}"/>
-            <button type="submit" class="abtn abtn--danger">Delete</button>
-          </form>
-        </div>
-      </td>
+      <td><div class="db-tbl-actions">
+        <button type="button" class="abtn abtn--amber" onclick="${js}">Edit</button>
+        <form method="POST" action="/dashboard/delete-location" style="display:inline"
+          onsubmit="return confirm('Remove this location?')">
+          <input type="hidden" name="id" value="${e.id}"/>
+          <button type="submit" class="abtn abtn--danger">Delete</button>
+        </form>
+      </div></td>
     </tr>`;
   }).join("");
+
+  const locationsTab = `
+  <div class="db-card">
+    <h2 class="db-card__title" id="sched-form-title">Add Location</h2>
+    <form method="POST" action="/dashboard/save-location" id="sched-form">
+      <input type="hidden" name="id" id="sched-id"/>
+      <div class="db-form-grid">
+        <div class="fld"><label>Day</label>
+          <select name="day" id="sched-day" required>${dayOptions}</select></div>
+        <div class="fld"><label>Truck</label>
+          <select name="truck" id="sched-truck" required>${truckOptions}</select></div>
+        <div class="fld"><label>Location Name</label>
+          <input type="text" name="location" id="sched-location" placeholder="e.g. Downtown Plaza" required/></div>
+        <div class="fld"><label>Address</label>
+          <input type="text" name="address" id="sched-address" placeholder="e.g. 101 Main St" required/></div>
+        <div class="fld"><label>Hours</label>
+          <input type="text" name="time" id="sched-time" placeholder="e.g. 11:00 AM – 3:00 PM" required/></div>
+        <div class="fld" style="display:flex;gap:10px;align-items:flex-end">
+          <button type="submit" class="abtn abtn--fire" id="sched-submit">Add Location</button>
+          <button type="button" class="abtn abtn--ghost" id="sched-cancel"
+            style="display:none" onclick="cancelSched()">Cancel</button>
+        </div>
+      </div>
+    </form>
+  </div>
+  <div class="db-card">
+    <h2 class="db-card__title">Schedule — ${entries.length} ${entries.length === 1 ? "entry" : "entries"}</h2>
+    ${entries.length === 0
+      ? `<p style="color:rgba(255,255,255,.4);font-size:.9rem">No locations yet. Add one above.</p>`
+      : `<div style="overflow-x:auto"><table class="db-table">
+          <thead><tr><th>Day</th><th>Truck</th><th>Location</th><th>Address</th><th>Hours</th><th>Actions</th></tr></thead>
+          <tbody>${schedRows}</tbody>
+        </table></div>`}
+  </div>`;
+
+  // ── Trucks tab ─────────────────────────────────────────────────────────────
+  const truckRows = trucks.map(t => {
+    const js = `fillTruck('${jsStr(t.id)}','${jsStr(t.name)}','${jsStr(t.handle)}','${jsStr(t.specialty)}','${jsStr(t.body)}','${jsStr(t.gradient)}','${jsStr(t.badgeBg)}','${jsStr(t.badgeColor)}')`;
+    return `<tr>
+      <td><span class="db-badge" style="background:${t.badgeBg};color:${t.badgeColor}">${t.name}</span></td>
+      <td style="color:rgba(255,255,255,.55)">${t.handle}</td>
+      <td>${t.specialty}</td>
+      <td><div class="db-tbl-actions">
+        <button type="button" class="abtn abtn--amber" onclick="${js}">Edit</button>
+        <form method="POST" action="/dashboard/delete-truck" style="display:inline"
+          onsubmit="return confirm('Delete this truck?')">
+          <input type="hidden" name="id" value="${t.id}"/>
+          <button type="submit" class="abtn abtn--danger">Delete</button>
+        </form>
+      </div></td>
+    </tr>`;
+  }).join("");
+
+  const trucksTab = `
+  <div class="db-card">
+    <h2 class="db-card__title" id="truck-form-title">Add Truck</h2>
+    <form method="POST" action="/dashboard/save-truck" id="truck-form">
+      <input type="hidden" name="id" id="truck-id"/>
+      <div class="db-form-grid">
+        <div class="fld"><label>Truck Name</label>
+          <input type="text" name="name" id="truck-name" placeholder="e.g. Fire One" required/></div>
+        <div class="fld"><label>Handle / Subtitle</label>
+          <input type="text" name="handle" id="truck-handle" placeholder="e.g. The Original" required/></div>
+        <div class="fld"><label>Specialty</label>
+          <input type="text" name="specialty" id="truck-specialty" placeholder="e.g. Smash Burgers & Fries" required/></div>
+        <div class="fld" style="grid-column:1/-1"><label>Description</label>
+          <textarea name="body" id="truck-body" rows="3"
+            placeholder="Short description shown on the truck card..." required
+            style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:10px 12px;color:#fff;font-size:.9rem;resize:vertical"></textarea></div>
+        <div class="fld"><label>Card Gradient</label>
+          <input type="text" name="gradient" id="truck-gradient"
+            placeholder="linear-gradient(140deg,#7C2D12,#EA580C)" required/></div>
+        <div class="fld"><label>Badge Background</label>
+          <input type="text" name="badgeBg" id="truck-badgeBg" placeholder="#FEE2E2" required/></div>
+        <div class="fld"><label>Badge Text Color</label>
+          <input type="text" name="badgeColor" id="truck-badgeColor" placeholder="#9A1515" required/></div>
+        <div class="fld" style="display:flex;gap:10px;align-items:flex-end">
+          <button type="submit" class="abtn abtn--fire" id="truck-submit">Add Truck</button>
+          <button type="button" class="abtn abtn--ghost" id="truck-cancel"
+            style="display:none" onclick="cancelTruck()">Cancel</button>
+        </div>
+      </div>
+    </form>
+  </div>
+  <div class="db-card">
+    <h2 class="db-card__title">Trucks — ${trucks.length}</h2>
+    ${trucks.length === 0
+      ? `<p style="color:rgba(255,255,255,.4);font-size:.9rem">No trucks yet. Add one above.</p>`
+      : `<div style="overflow-x:auto"><table class="db-table">
+          <thead><tr><th>Name</th><th>Handle</th><th>Specialty</th><th>Actions</th></tr></thead>
+          <tbody>${truckRows}</tbody>
+        </table></div>`}
+  </div>`;
+
+  // ── Menu tab ───────────────────────────────────────────────────────────────
+  const menuTruckOptions = trucks.map(t => `<option value="${t.name}">${t.name}</option>`).join("");
+  const menuRows = menuItems.map(m => {
+    const js = `fillMenu('${jsStr(m.id)}','${jsStr(m.truck)}','${jsStr(m.name)}','${jsStr(m.desc)}','${jsStr(m.price)}','${jsStr(m.gradient)}')`;
+    return `<tr>
+      <td>${m.name}</td>
+      <td style="color:rgba(255,255,255,.55)">${m.truck}</td>
+      <td style="color:rgba(255,255,255,.55)">${m.price}</td>
+      <td>${m.desc}</td>
+      <td><div class="db-tbl-actions">
+        <button type="button" class="abtn abtn--amber" onclick="${js}">Edit</button>
+        <form method="POST" action="/dashboard/delete-menu" style="display:inline"
+          onsubmit="return confirm('Delete this menu item?')">
+          <input type="hidden" name="id" value="${m.id}"/>
+          <button type="submit" class="abtn abtn--danger">Delete</button>
+        </form>
+      </div></td>
+    </tr>`;
+  }).join("");
+
+  const menuTab = `
+  <div class="db-card">
+    <h2 class="db-card__title" id="menu-form-title">Add Menu Item</h2>
+    <form method="POST" action="/dashboard/save-menu" id="menu-form">
+      <input type="hidden" name="id" id="menu-id"/>
+      <div class="db-form-grid">
+        <div class="fld"><label>Item Name</label>
+          <input type="text" name="name" id="menu-name" placeholder="e.g. The OG Smash" required/></div>
+        <div class="fld"><label>Truck</label>
+          <select name="truck" id="menu-truck" required>${menuTruckOptions}</select></div>
+        <div class="fld"><label>Price</label>
+          <input type="text" name="price" id="menu-price" placeholder="e.g. $13" required/></div>
+        <div class="fld" style="grid-column:1/-1"><label>Description</label>
+          <textarea name="desc" id="menu-desc" rows="2"
+            placeholder="Short item description..." required
+            style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:10px 12px;color:#fff;font-size:.9rem;resize:vertical"></textarea></div>
+        <div class="fld"><label>Card Gradient</label>
+          <input type="text" name="gradient" id="menu-gradient"
+            placeholder="linear-gradient(140deg,#92400E,#EA580C)" required/></div>
+        <div class="fld" style="display:flex;gap:10px;align-items:flex-end">
+          <button type="submit" class="abtn abtn--fire" id="menu-submit">Add Item</button>
+          <button type="button" class="abtn abtn--ghost" id="menu-cancel"
+            style="display:none" onclick="cancelMenu()">Cancel</button>
+        </div>
+      </div>
+    </form>
+  </div>
+  <div class="db-card">
+    <h2 class="db-card__title">Menu — ${menuItems.length} ${menuItems.length === 1 ? "item" : "items"}</h2>
+    ${menuItems.length === 0
+      ? `<p style="color:rgba(255,255,255,.4);font-size:.9rem">No menu items yet. Add one above.</p>`
+      : `<div style="overflow-x:auto"><table class="db-table">
+          <thead><tr><th>Name</th><th>Truck</th><th>Price</th><th>Description</th><th>Actions</th></tr></thead>
+          <tbody>${menuRows}</tbody>
+        </table></div>`}
+  </div>`;
+
+  // ── Assemble ───────────────────────────────────────────────────────────────
+  const tabs: Array<{id: "locations"|"trucks"|"menu"; label: string}> = [
+    { id:"locations", label:"Locations" },
+    { id:"trucks",    label:"Trucks" },
+    { id:"menu",      label:"Menu" },
+  ];
+  const tabNav = tabs.map(tab =>
+    `<a href="/dashboard?tab=${tab.id}" class="db-tab${activeTab === tab.id ? " db-tab--active" : ""}">${tab.label}</a>`
+  ).join("");
+
+  const content = activeTab === "trucks" ? trucksTab : activeTab === "menu" ? menuTab : locationsTab;
 
   return `<!DOCTYPE html>
 <html lang="en"><head>
@@ -1022,7 +1234,7 @@ const buildDashboard = (entries: ScheduleEntry[], flash?: string): string => {
 
 <header class="db-header">
   <a href="/dashboard" class="db-header__logo">Three Fires <span>Kitchen</span></a>
-  <span class="db-header__title">Location Manager</span>
+  <nav class="db-tab-nav">${tabNav}</nav>
   <form method="POST" action="/logout" style="margin-left:auto">
     <button type="submit" class="abtn abtn--ghost" style="font-size:.8rem;padding:7px 14px">Log Out</button>
   </form>
@@ -1030,64 +1242,68 @@ const buildDashboard = (entries: ScheduleEntry[], flash?: string): string => {
 
 <main class="db-main">
   ${flashHtml}
-
-  <div class="db-card">
-    <h2 class="db-card__title" id="form-title">Add Location</h2>
-    <form method="POST" action="/dashboard/save" id="entry-form">
-      <input type="hidden" name="id" id="form-id"/>
-      <div class="db-form-grid">
-        <div class="fld"><label for="form-day">Day</label>
-          <select name="day" id="form-day" required>${dayOptions}</select></div>
-        <div class="fld"><label for="form-truck">Truck</label>
-          <select name="truck" id="form-truck" required>${truckOptions}</select></div>
-        <div class="fld"><label for="form-location">Location Name</label>
-          <input type="text" name="location" id="form-location" placeholder="e.g. Downtown Plaza" required/></div>
-        <div class="fld"><label for="form-address">Address</label>
-          <input type="text" name="address" id="form-address" placeholder="e.g. 101 Main St" required/></div>
-        <div class="fld"><label for="form-time">Hours</label>
-          <input type="text" name="time" id="form-time" placeholder="e.g. 11:00 AM – 3:00 PM" required/></div>
-        <div class="fld" style="display:flex;gap:10px;align-items:flex-end">
-          <button type="submit" class="abtn abtn--fire" id="form-submit">Add Location</button>
-          <button type="button" class="abtn abtn--ghost" id="cancel-btn"
-            style="display:none" onclick="cancelEdit()">Cancel</button>
-        </div>
-      </div>
-    </form>
-  </div>
-
-  <div class="db-card">
-    <h2 class="db-card__title">Schedule — ${entries.length} ${entries.length === 1 ? "entry" : "entries"}</h2>
-    ${entries.length === 0
-      ? `<p style="color:rgba(255,255,255,.4);font-size:.9rem">No locations yet. Add one above.</p>`
-      : `<div style="overflow-x:auto">
-    <table class="db-table">
-      <thead><tr>
-        <th>Day</th><th>Truck</th><th>Location</th><th>Address</th><th>Hours</th><th>Actions</th>
-      </tr></thead>
-      <tbody>${rows}</tbody>
-    </table></div>`}
-  </div>
+  ${content}
 </main>
 
 <script>
-function editEntry(id,day,truck,location,address,time){
-  document.getElementById('form-id').value=id;
-  document.getElementById('form-day').value=day;
-  document.getElementById('form-truck').value=truck;
-  document.getElementById('form-location').value=location;
-  document.getElementById('form-address').value=address;
-  document.getElementById('form-time').value=time;
-  document.getElementById('form-title').textContent='Edit Location';
-  document.getElementById('form-submit').textContent='Save Changes';
-  document.getElementById('cancel-btn').style.display='inline-flex';
-  document.getElementById('entry-form').scrollIntoView({behavior:'smooth',block:'start'});
+function fillSched(id,day,truck,location,address,time){
+  document.getElementById('sched-id').value=id;
+  document.getElementById('sched-day').value=day;
+  document.getElementById('sched-truck').value=truck;
+  document.getElementById('sched-location').value=location;
+  document.getElementById('sched-address').value=address;
+  document.getElementById('sched-time').value=time;
+  document.getElementById('sched-form-title').textContent='Edit Location';
+  document.getElementById('sched-submit').textContent='Save Changes';
+  document.getElementById('sched-cancel').style.display='inline-flex';
+  document.getElementById('sched-form').scrollIntoView({behavior:'smooth',block:'start'});
 }
-function cancelEdit(){
-  document.getElementById('entry-form').reset();
-  document.getElementById('form-id').value='';
-  document.getElementById('form-title').textContent='Add Location';
-  document.getElementById('form-submit').textContent='Add Location';
-  document.getElementById('cancel-btn').style.display='none';
+function cancelSched(){
+  document.getElementById('sched-form').reset();
+  document.getElementById('sched-id').value='';
+  document.getElementById('sched-form-title').textContent='Add Location';
+  document.getElementById('sched-submit').textContent='Add Location';
+  document.getElementById('sched-cancel').style.display='none';
+}
+function fillTruck(id,name,handle,specialty,body,gradient,badgeBg,badgeColor){
+  document.getElementById('truck-id').value=id;
+  document.getElementById('truck-name').value=name;
+  document.getElementById('truck-handle').value=handle;
+  document.getElementById('truck-specialty').value=specialty;
+  document.getElementById('truck-body').value=body;
+  document.getElementById('truck-gradient').value=gradient;
+  document.getElementById('truck-badgeBg').value=badgeBg;
+  document.getElementById('truck-badgeColor').value=badgeColor;
+  document.getElementById('truck-form-title').textContent='Edit Truck';
+  document.getElementById('truck-submit').textContent='Save Changes';
+  document.getElementById('truck-cancel').style.display='inline-flex';
+  document.getElementById('truck-form').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function cancelTruck(){
+  document.getElementById('truck-form').reset();
+  document.getElementById('truck-id').value='';
+  document.getElementById('truck-form-title').textContent='Add Truck';
+  document.getElementById('truck-submit').textContent='Add Truck';
+  document.getElementById('truck-cancel').style.display='none';
+}
+function fillMenu(id,truck,name,desc,price,gradient){
+  document.getElementById('menu-id').value=id;
+  document.getElementById('menu-truck').value=truck;
+  document.getElementById('menu-name').value=name;
+  document.getElementById('menu-desc').value=desc;
+  document.getElementById('menu-price').value=price;
+  document.getElementById('menu-gradient').value=gradient;
+  document.getElementById('menu-form-title').textContent='Edit Menu Item';
+  document.getElementById('menu-submit').textContent='Save Changes';
+  document.getElementById('menu-cancel').style.display='inline-flex';
+  document.getElementById('menu-form').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function cancelMenu(){
+  document.getElementById('menu-form').reset();
+  document.getElementById('menu-id').value='';
+  document.getElementById('menu-form-title').textContent='Add Menu Item';
+  document.getElementById('menu-submit').textContent='Add Item';
+  document.getElementById('menu-cancel').style.display='none';
 }
 </script>
 </body></html>`;
@@ -1133,42 +1349,95 @@ const handleRequest = async (req: Request): Promise<Response> => {
   // GET /dashboard
   if (req.method === "GET" && path === "/dashboard") {
     if (!(await isAuthed(req))) return redirect("/login");
-    const entries = await getSchedule();
-    return html(buildDashboard(entries));
+    const tab = (url.searchParams.get("tab") ?? "locations") as "locations"|"trucks"|"menu";
+    const [entries, trucks, menuItems] = await Promise.all([getSchedule(), getTrucks(), getMenu()]);
+    return html(buildDashboard(entries, trucks, menuItems, tab));
   }
 
-  // POST /dashboard/save (add or edit)
-  if (req.method === "POST" && path === "/dashboard/save") {
+  // POST /dashboard/save-location (add or edit schedule entry)
+  if (req.method === "POST" && path === "/dashboard/save-location") {
     if (!(await isAuthed(req))) return redirect("/login");
     const form = await req.formData();
     const id = (form.get("id") ?? "").toString().trim();
     const entry: ScheduleEntry = {
       id: id || crypto.randomUUID(),
-      day: (form.get("day") ?? "").toString(),
-      truck: (form.get("truck") ?? "").toString(),
+      day:      (form.get("day")      ?? "").toString(),
+      truck:    (form.get("truck")    ?? "").toString(),
       location: (form.get("location") ?? "").toString(),
-      address: (form.get("address") ?? "").toString(),
-      time: (form.get("time") ?? "").toString(),
+      address:  (form.get("address")  ?? "").toString(),
+      time:     (form.get("time")     ?? "").toString(),
     };
     const entries = await getSchedule();
-    if (id) {
-      const idx = entries.findIndex(e => e.id === id);
-      if (idx >= 0) entries[idx] = entry; else entries.push(entry);
-    } else {
-      entries.push(entry);
-    }
+    if (id) { const i = entries.findIndex(e => e.id === id); if (i >= 0) entries[i] = entry; else entries.push(entry); }
+    else entries.push(entry);
     await saveSchedule(entries);
-    return redirect("/dashboard");
+    return redirect("/dashboard?tab=locations");
   }
 
-  // POST /dashboard/delete
-  if (req.method === "POST" && path === "/dashboard/delete") {
+  // POST /dashboard/delete-location
+  if (req.method === "POST" && path === "/dashboard/delete-location") {
     if (!(await isAuthed(req))) return redirect("/login");
     const form = await req.formData();
-    const id = (form.get("id") ?? "").toString();
-    const entries = (await getSchedule()).filter(e => e.id !== id);
-    await saveSchedule(entries);
-    return redirect("/dashboard");
+    await saveSchedule((await getSchedule()).filter(e => e.id !== (form.get("id") ?? "").toString()));
+    return redirect("/dashboard?tab=locations");
+  }
+
+  // POST /dashboard/save-truck (add or edit truck)
+  if (req.method === "POST" && path === "/dashboard/save-truck") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const form = await req.formData();
+    const id = (form.get("id") ?? "").toString().trim();
+    const entry: TruckEntry = {
+      id: id || crypto.randomUUID(),
+      name:       (form.get("name")       ?? "").toString(),
+      handle:     (form.get("handle")     ?? "").toString(),
+      specialty:  (form.get("specialty")  ?? "").toString(),
+      body:       (form.get("body")       ?? "").toString(),
+      gradient:   (form.get("gradient")   ?? "").toString(),
+      badgeBg:    (form.get("badgeBg")    ?? "").toString(),
+      badgeColor: (form.get("badgeColor") ?? "").toString(),
+    };
+    const trucks = await getTrucks();
+    if (id) { const i = trucks.findIndex(t => t.id === id); if (i >= 0) trucks[i] = entry; else trucks.push(entry); }
+    else trucks.push(entry);
+    await saveTrucks(trucks);
+    return redirect("/dashboard?tab=trucks");
+  }
+
+  // POST /dashboard/delete-truck
+  if (req.method === "POST" && path === "/dashboard/delete-truck") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const form = await req.formData();
+    await saveTrucks((await getTrucks()).filter(t => t.id !== (form.get("id") ?? "").toString()));
+    return redirect("/dashboard?tab=trucks");
+  }
+
+  // POST /dashboard/save-menu (add or edit menu item)
+  if (req.method === "POST" && path === "/dashboard/save-menu") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const form = await req.formData();
+    const id = (form.get("id") ?? "").toString().trim();
+    const entry: MenuItem = {
+      id: id || crypto.randomUUID(),
+      truck:    (form.get("truck")    ?? "").toString(),
+      name:     (form.get("name")     ?? "").toString(),
+      desc:     (form.get("desc")     ?? "").toString(),
+      price:    (form.get("price")    ?? "").toString(),
+      gradient: (form.get("gradient") ?? "").toString(),
+    };
+    const items = await getMenu();
+    if (id) { const i = items.findIndex(m => m.id === id); if (i >= 0) items[i] = entry; else items.push(entry); }
+    else items.push(entry);
+    await saveMenu(items);
+    return redirect("/dashboard?tab=menu");
+  }
+
+  // POST /dashboard/delete-menu
+  if (req.method === "POST" && path === "/dashboard/delete-menu") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const form = await req.formData();
+    await saveMenu((await getMenu()).filter(m => m.id !== (form.get("id") ?? "").toString()));
+    return redirect("/dashboard?tab=menu");
   }
 
   // Public site (all other routes)
