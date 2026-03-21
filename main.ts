@@ -83,12 +83,12 @@ const DEFAULT_SCHEDULE = [
 // =============================================================================
 
 const DEFAULT_MENU = [
-  { truck:"Fire One",   name:"The OG Smash",     price:"$13", desc:"Double smash patty, American cheese, house pickles, special sauce.",           image:"" },
-  { truck:"Fire Two",   name:"Brisket Plate",    price:"$18", desc:"12-hour smoked brisket, two sides, pickled onion, Texas toast.",               image:"" },
-  { truck:"Fire Three", name:"Harvest Bowl",     price:"$14", desc:"Roasted grains, charred greens, tahini, crispy chickpea, hot honey.",          image:"" },
-  { truck:"Fire One",   name:"Fire Fries",       price:"$8",  desc:"Twice-cooked, fire-spiced, parmesan dusted. Served with comeback sauce.",      image:"" },
-  { truck:"Fire Two",   name:"Pulled Pork Wrap", price:"$15", desc:"Slow-pulled shoulder, house slaw, jalapeño aioli, toasted flour tortilla.",    image:"" },
-  { truck:"Fire Three", name:"Street Taco Trio", price:"$12", desc:"Three street tacos, choice of protein, fresh pico, crema, lime.",             image:"" },
+  { truck:"Fire One",   name:"The OG Smash",     price:"$13", desc:"Double smash patty, American cheese, house pickles, special sauce."          },
+  { truck:"Fire Two",   name:"Brisket Plate",    price:"$18", desc:"12-hour smoked brisket, two sides, pickled onion, Texas toast."              },
+  { truck:"Fire Three", name:"Harvest Bowl",     price:"$14", desc:"Roasted grains, charred greens, tahini, crispy chickpea, hot honey."         },
+  { truck:"Fire One",   name:"Fire Fries",       price:"$8",  desc:"Twice-cooked, fire-spiced, parmesan dusted. Served with comeback sauce."     },
+  { truck:"Fire Two",   name:"Pulled Pork Wrap", price:"$15", desc:"Slow-pulled shoulder, house slaw, jalapeño aioli, toasted flour tortilla."   },
+  { truck:"Fire Three", name:"Street Taco Trio", price:"$12", desc:"Three street tacos, choice of protein, fresh pico, crema, lime."            },
 ];
 
 // =============================================================================
@@ -122,12 +122,11 @@ type TruckEntry = {
 };
 
 type MenuItem = {
-  id:       string;
-  truck:    string;
-  name:     string;
-  desc:     string;
-  price:    string;
-  image:    string; // base64 data URL, or "" for no image
+  id:    string;
+  truck: string;
+  name:  string;
+  desc:  string;
+  price: string;
 };
 
 type SiteSettings = {
@@ -208,6 +207,18 @@ const saveSettings = async (s: SiteSettings): Promise<void> => {
 
 const saveMenu = async (entries: MenuItem[]): Promise<void> => {
   await (await getKv()).set(["menu"], entries);
+};
+
+// Images are stored separately so they don't bloat the menu array value
+const getMenuImage = async (id: string): Promise<string> => {
+  const r = await (await getKv()).get<string>(["menu_image", id]);
+  return r.value ?? "";
+};
+const saveMenuImage = async (id: string, data: string): Promise<void> => {
+  await (await getKv()).set(["menu_image", id], data);
+};
+const deleteMenuImage = async (id: string): Promise<void> => {
+  await (await getKv()).delete(["menu_image", id]);
 };
 
 // =============================================================================
@@ -681,8 +692,8 @@ const buildStyles = (): string => `
   .db-table tr:hover td { background: rgba(255,255,255,.02); }
   .db-tbl-actions { display: flex; gap: 8px; }
   .db-badge { display: inline-block; font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 100px; white-space: nowrap; }
-  .menu-thumb { width: 48px; height: 36px; object-fit: cover; border-radius: 4px; background: rgba(255,255,255,.06); display: block; }
-  .menu-thumb--empty { width: 48px; height: 36px; border-radius: 4px; background: rgba(255,255,255,.06); display: inline-block; }
+  .menu-thumb { width: 48px; height: 36px; object-fit: cover; border-radius: 4px; background: rgba(255,255,255,.06); display: block; flex-shrink: 0; }
+  .menu-thumb--missing { opacity: 0; }
   .img-preview { margin-top: 8px; max-width: 160px; max-height: 100px; border-radius: 6px; display: none; }
   .img-preview--visible { display: block; }
   input[type="file"] { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 6px;
@@ -898,9 +909,10 @@ const buildMenu = (items: MenuItem[]): string => `
       ${items.map(item => `
       <div class="menu-item" role="listitem">
         <div class="menu-item__img">
-          ${item.image
-            ? `<img src="${item.image}" alt="${item.name}" style="width:100%;height:100%;object-fit:cover;display:block"/>`
-            : `<span class="menu-item__img-label">[ Photo coming soon ]</span>`}
+          <img src="/menu-image/${item.id}" alt="${item.name}"
+            style="width:100%;height:100%;object-fit:cover;display:block"
+            onerror="this.style.display='none';this.nextElementSibling.style.display='block'"/>
+          <span class="menu-item__img-label" style="display:none">[ Photo coming soon ]</span>
         </div>
         <div class="menu-item__body">
           <p class="menu-item__truck">${item.truck}</p>
@@ -1207,9 +1219,8 @@ const buildDashboard = (
   const menuTruckOptions = trucks.map(t => `<option value="${t.name}">${t.name}</option>`).join("");
   const menuRows = menuItems.map(m => {
     const js = `fillMenu('${jsStr(m.id)}','${jsStr(m.truck)}','${jsStr(m.name)}','${jsStr(m.desc)}','${jsStr(m.price)}')`;
-    const thumb = m.image
-      ? `<img id="menu-thumb-${m.id}" src="${m.image}" alt="" class="menu-thumb"/>`
-      : `<span id="menu-thumb-${m.id}" class="menu-thumb--empty"></span>`;
+    const thumb = `<img src="/menu-image/${m.id}" alt="" class="menu-thumb"
+      onerror="this.classList.add('menu-thumb--missing')"/>`;
     return `<tr>
       <td style="display:flex;align-items:center;gap:10px">${thumb}${m.name}</td>
       <td style="color:rgba(255,255,255,.55)">${m.truck}</td>
@@ -1229,9 +1240,9 @@ const buildDashboard = (
   const menuTab = `
   <div class="db-card">
     <h2 class="db-card__title" id="menu-form-title">Add Menu Item</h2>
-    <form method="POST" action="/dashboard/save-menu" id="menu-form" enctype="multipart/form-data">
+    <form method="POST" action="/dashboard/save-menu" id="menu-form">
       <input type="hidden" name="id" id="menu-id"/>
-      <input type="hidden" name="existing_image" id="menu-existing-image"/>
+      <input type="hidden" name="image_data" id="menu-image-data"/>
       <div class="db-form-grid">
         <div class="fld"><label>Item Name</label>
           <input type="text" name="name" id="menu-name" placeholder="e.g. The OG Smash" required/></div>
@@ -1244,8 +1255,10 @@ const buildDashboard = (
             placeholder="Short item description..." required
             style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:10px 12px;color:#fff;font-size:.9rem;resize:vertical"></textarea></div>
         <div class="fld" style="grid-column:1/-1"><label>Item Photo</label>
-          <input type="file" name="image_file" id="menu-image-file" accept="image/*"
-            onchange="previewMenuImg(this)"/>
+          <input type="file" id="menu-image-file" accept="image/*" onchange="pickMenuImg(this)"/>
+          <p id="menu-img-hint" style="font-size:.78rem;color:rgba(255,255,255,.3);margin-top:6px">
+            Leave blank to keep existing photo. Images are compressed automatically.
+          </p>
           <img id="menu-image-preview" class="img-preview" alt="preview"/>
         </div>
         <div class="fld" style="display:flex;gap:10px;align-items:flex-end">
@@ -1375,26 +1388,40 @@ function cancelTruck(){
   document.getElementById('truck-submit').textContent='Add Truck';
   document.getElementById('truck-cancel').style.display='none';
 }
-function previewMenuImg(input){
-  const preview=document.getElementById('menu-image-preview');
-  if(input.files&&input.files[0]){
-    const reader=new FileReader();
-    reader.onload=e=>{preview.src=e.target.result;preview.classList.add('img-preview--visible');};
-    reader.readAsDataURL(input.files[0]);
-  }
+function pickMenuImg(input){
+  if(!input.files||!input.files[0])return;
+  const file=input.files[0];
+  const img=new Image();
+  const url=URL.createObjectURL(file);
+  img.onload=function(){
+    URL.revokeObjectURL(url);
+    const MAX=600;
+    const scale=Math.min(1,MAX/Math.max(img.width,img.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(img.width*scale);
+    canvas.height=Math.round(img.height*scale);
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    const dataUrl=canvas.toDataURL('image/jpeg',0.72);
+    document.getElementById('menu-image-data').value=dataUrl;
+    const preview=document.getElementById('menu-image-preview');
+    preview.src=dataUrl;
+    preview.classList.add('img-preview--visible');
+  };
+  img.src=url;
 }
 function fillMenu(id,truck,name,desc,price){
-  const thumb=document.getElementById('menu-thumb-'+id);
-  const existingSrc=(thumb&&thumb.tagName==='IMG')?thumb.src:'';
   document.getElementById('menu-id').value=id;
   document.getElementById('menu-truck').value=truck;
   document.getElementById('menu-name').value=name;
   document.getElementById('menu-desc').value=desc;
   document.getElementById('menu-price').value=price;
-  document.getElementById('menu-existing-image').value=existingSrc;
+  // Show existing photo from the serve endpoint; keep image_data empty so
+  // server keeps the stored image unless client picks a new one
+  document.getElementById('menu-image-data').value='';
   const preview=document.getElementById('menu-image-preview');
-  if(existingSrc){preview.src=existingSrc;preview.classList.add('img-preview--visible');}
-  else{preview.classList.remove('img-preview--visible');}
+  preview.src='/menu-image/'+id+'?t='+Date.now();
+  preview.classList.add('img-preview--visible');
+  preview.onerror=()=>preview.classList.remove('img-preview--visible');
   document.getElementById('menu-form-title').textContent='Edit Menu Item';
   document.getElementById('menu-submit').textContent='Save Changes';
   document.getElementById('menu-cancel').style.display='inline-flex';
@@ -1403,7 +1430,7 @@ function fillMenu(id,truck,name,desc,price){
 function cancelMenu(){
   document.getElementById('menu-form').reset();
   document.getElementById('menu-id').value='';
-  document.getElementById('menu-existing-image').value='';
+  document.getElementById('menu-image-data').value='';
   document.getElementById('menu-image-preview').classList.remove('img-preview--visible');
   document.getElementById('menu-form-title').textContent='Add Menu Item';
   document.getElementById('menu-submit').textContent='Add Item';
@@ -1520,25 +1547,20 @@ const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === "POST" && path === "/dashboard/save-menu") {
     if (!(await isAuthed(req))) return redirect("/login");
     const form = await req.formData();
-    const id = (form.get("id") ?? "").toString().trim();
-    // Resolve image: prefer newly uploaded file, fall back to existing base64
-    let image = (form.get("existing_image") ?? "").toString();
-    const imgFile = form.get("image_file");
-    if (imgFile instanceof File && imgFile.size > 0) {
-      const buf = await imgFile.arrayBuffer();
-      const b64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
-      image = `data:${imgFile.type};base64,${b64}`;
-    }
+    const itemId = (form.get("id") ?? "").toString().trim();
+    const resolvedId = itemId || crypto.randomUUID();
+    // If client compressed and sent a new image, store it in its own KV key
+    const imageData = (form.get("image_data") ?? "").toString().trim();
+    if (imageData) await saveMenuImage(resolvedId, imageData);
     const entry: MenuItem = {
-      id: id || crypto.randomUUID(),
+      id:    resolvedId,
       truck: (form.get("truck") ?? "").toString(),
       name:  (form.get("name")  ?? "").toString(),
       desc:  (form.get("desc")  ?? "").toString(),
       price: (form.get("price") ?? "").toString(),
-      image,
     };
     const items = await getMenu();
-    if (id) { const i = items.findIndex(m => m.id === id); if (i >= 0) items[i] = entry; else items.push(entry); }
+    if (itemId) { const i = items.findIndex(m => m.id === itemId); if (i >= 0) items[i] = entry; else items.push(entry); }
     else items.push(entry);
     await saveMenu(items);
     return redirect("/dashboard?tab=menu");
@@ -1548,7 +1570,11 @@ const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === "POST" && path === "/dashboard/delete-menu") {
     if (!(await isAuthed(req))) return redirect("/login");
     const form = await req.formData();
-    await saveMenu((await getMenu()).filter(m => m.id !== (form.get("id") ?? "").toString()));
+    const delId = (form.get("id") ?? "").toString();
+    await Promise.all([
+      saveMenu((await getMenu()).filter(m => m.id !== delId)),
+      deleteMenuImage(delId),
+    ]);
     return redirect("/dashboard?tab=menu");
   }
 
@@ -1565,6 +1591,20 @@ const handleRequest = async (req: Request): Promise<Response> => {
     };
     await saveSettings(s);
     return redirect("/dashboard?tab=settings");
+  }
+
+  // GET /menu-image/{id} — serve compressed image stored in KV
+  if (req.method === "GET" && path.startsWith("/menu-image/")) {
+    const imgId = path.slice("/menu-image/".length);
+    const data = await getMenuImage(imgId);
+    if (!data) return new Response(null, { status: 404 });
+    const comma = data.indexOf(",");
+    const meta  = data.slice(5, comma);                   // e.g. "image/jpeg;base64"
+    const mime  = meta.split(";")[0];
+    const bytes = Uint8Array.from(atob(data.slice(comma + 1)), c => c.charCodeAt(0));
+    return new Response(bytes, {
+      headers: { "Content-Type": mime, "Cache-Control": "public,max-age=31536000,immutable" },
+    });
   }
 
   // Public site (all other routes)
