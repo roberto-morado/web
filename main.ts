@@ -31,34 +31,19 @@ const BUSINESS = {
 // =============================================================================
 
 const DEFAULT_TRUCKS = [
-  {
-    name:       "Fire One",
-    handle:     "The Original",
-    specialty:  "Smash Burgers & Loaded Fries",
-    body:       "Where it all started. Double smash patties, hand-cut fries, and the sauce that made us famous on the street.",
-    gradient:   "linear-gradient(140deg,#7C2D12 0%,#EA580C 60%,#F5A523 100%)",
-    badgeBg:    "#FEE2E2",
-    badgeColor: "#9A1515",
-  },
-  {
-    name:       "Fire Two",
-    handle:     "The Pit",
-    specialty:  "Slow Smoked BBQ & Plates",
-    body:       "Low and slow, every single day. Brisket, ribs, pulled pork — the kind of BBQ that takes patience and tastes like it.",
-    gradient:   "linear-gradient(140deg,#450A0A 0%,#991B1B 60%,#B45309 100%)",
-    badgeBg:    "#FEF3C7",
-    badgeColor: "#92400E",
-  },
-  {
-    name:       "Fire Three",
-    handle:     "The Garden",
-    specialty:  "Fresh Bowls, Wraps & Greens",
-    body:       "All the flavor, none of the bun. Built for people who want something bold, fresh, and made with real ingredients.",
-    gradient:   "linear-gradient(140deg,#052E16 0%,#15803D 60%,#CA8A04 100%)",
-    badgeBg:    "#DCFCE7",
-    badgeColor: "#15803D",
-  },
+  { name:"Fire One",   handle:"The Original", specialty:"Smash Burgers & Loaded Fries",   body:"Where it all started. Double smash patties, hand-cut fries, and the sauce that made us famous on the street." },
+  { name:"Fire Two",   handle:"The Pit",      specialty:"Slow Smoked BBQ & Plates",        body:"Low and slow, every single day. Brisket, ribs, pulled pork — the kind of BBQ that takes patience and tastes like it." },
+  { name:"Fire Three", handle:"The Garden",   specialty:"Fresh Bowls, Wraps & Greens",     body:"All the flavor, none of the bun. Built for people who want something bold, fresh, and made with real ingredients." },
 ];
+
+// Auto-assigned badge palette so the schedule still looks colourful without
+// requiring the user to pick hex codes in the form.
+const BADGE_PALETTE = [
+  { bg:"#FEE2E2", color:"#9A1515" },
+  { bg:"#FEF3C7", color:"#92400E" },
+  { bg:"#DCFCE7", color:"#15803D" },
+  { bg:"#DBEAFE", color:"#1E40AF" },
+] as const;
 
 // =============================================================================
 // Weekly schedule
@@ -116,9 +101,6 @@ type TruckEntry = {
   handle:    string;
   specialty: string;
   body:      string;
-  gradient:  string;
-  badgeBg:   string;
-  badgeColor:string;
 };
 
 type MenuItem = {
@@ -244,6 +226,37 @@ const deleteMenuImage = async (id: string): Promise<void> => {
   await tx.commit();
 };
 
+const getTruckImage = async (id: string): Promise<string> => {
+  const kv = await getKv();
+  const nr = await kv.get<number>(["truck_image", id, "n"]);
+  if (!nr.value) return "";
+  const chunks = await Promise.all(
+    Array.from({ length: nr.value }, (_, i) =>
+      kv.get<string>(["truck_image", id, i]).then(r => r.value ?? "")
+    )
+  );
+  return chunks.join("");
+};
+const saveTruckImage = async (id: string, data: string): Promise<void> => {
+  const kv = await getKv();
+  const count = Math.ceil(data.length / IMG_CHUNK);
+  await Promise.all([
+    ...Array.from({ length: count }, (_, i) =>
+      kv.set(["truck_image", id, i], data.slice(i * IMG_CHUNK, (i + 1) * IMG_CHUNK))
+    ),
+    kv.set(["truck_image", id, "n"], count),
+  ]);
+};
+const deleteTruckImage = async (id: string): Promise<void> => {
+  const kv = await getKv();
+  const nr = await kv.get<number>(["truck_image", id, "n"]);
+  if (!nr.value) return;
+  const tx = kv.atomic();
+  for (let i = 0; i < nr.value; i++) tx.delete(["truck_image", id, i]);
+  tx.delete(["truck_image", id, "n"]);
+  await tx.commit();
+};
+
 // =============================================================================
 // Auth — session tokens stored in KV, credentials from env vars
 // =============================================================================
@@ -304,10 +317,11 @@ const PALETTE = {
   text:    "#1C1108",
 } as const;
 
-// Truck badge colors looked up from live KV trucks
+// Badge colour assigned by truck position so the schedule stays colourful
+// without requiring manual hex input in the dashboard form.
 const getTruckBadge = (name: string, trucks: TruckEntry[]): { bg: string; color: string } => {
-  const t = trucks.find(t => t.name === name);
-  return t ? { bg: t.badgeBg, color: t.badgeColor } : { bg:"#F3F4F6", color:"#374151" };
+  const i = trucks.findIndex(t => t.name === name);
+  return BADGE_PALETTE[i >= 0 ? i % BADGE_PALETTE.length : 0];
 };
 
 // Gallery placeholder gradients
@@ -471,10 +485,11 @@ const buildStyles = (): string => `
   .trucks-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 28px; margin-top: 52px; }
   .truck-card { background: var(--white); border: 1px solid var(--border); border-radius: calc(var(--r)*1.5); overflow: hidden; transition: transform 0.25s, box-shadow 0.25s; }
   .truck-card:hover { transform: translateY(-4px); box-shadow: 0 16px 48px rgba(18,13,7,0.14); }
-  .truck-card__img { aspect-ratio: 4/3; display: flex; align-items: flex-end; padding: 20px; position: relative; overflow: hidden; }
+  .truck-card__img { aspect-ratio: 4/3; overflow: hidden; background: #1C1108; display: flex; align-items: center; justify-content: center; }
+  .truck-card__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .truck-card__img-label {
     font-family: var(--fd); font-size: 0.7rem; letter-spacing: 0.12em;
-    text-transform: uppercase; color: rgba(255,255,255,0.45); position: relative; z-index: 1;
+    text-transform: uppercase; color: rgba(255,255,255,0.40);
   }
   .truck-card__body { padding: 28px 28px 32px; }
   .truck-card__id {
@@ -511,7 +526,8 @@ const buildStyles = (): string => `
   /* Menu */
   .menu-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 24px; margin-top: 52px; }
   .menu-item { background: var(--white); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
-  .menu-item__img { aspect-ratio: 16/9; display: flex; align-items: flex-end; padding: 14px; background: #1C1108; overflow: hidden; }
+  .menu-item__img { aspect-ratio: 16/9; overflow: hidden; background: #1C1108; display: flex; align-items: center; justify-content: center; }
+  .menu-item__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .menu-item__img-label {
     font-family: var(--fd); font-size: 0.68rem; letter-spacing: 0.1em;
     text-transform: uppercase; color: rgba(255,255,255,0.40);
@@ -877,8 +893,10 @@ const buildTrucks = (trucks: TruckEntry[]): string => `
     <div class="trucks-grid" role="list">
       ${trucks.map((t, i) => `
       <div class="truck-card" role="listitem">
-        <div class="truck-card__img" style="background:${t.gradient}">
-          <span class="truck-card__img-label">[ Truck Photography ]</span>
+        <div class="truck-card__img">
+          <img src="/truck-image/${t.id}" alt="${t.name}"
+            onerror="this.style.display='none';this.nextElementSibling.style.display='block'"/>
+          <span class="truck-card__img-label" style="display:none">[ Photo coming soon ]</span>
         </div>
         <div class="truck-card__body">
           <p class="truck-card__id">${String(i + 1).padStart(2,"0")} / ${t.handle}</p>
@@ -933,7 +951,6 @@ const buildMenu = (items: MenuItem[]): string => `
       <div class="menu-item" role="listitem">
         <div class="menu-item__img">
           <img src="/menu-image/${item.id}" alt="${item.name}"
-            style="width:100%;height:100%;object-fit:cover;display:block"
             onerror="this.style.display='none';this.nextElementSibling.style.display='block'"/>
           <span class="menu-item__img-label" style="display:none">[ Photo coming soon ]</span>
         </div>
@@ -1181,9 +1198,11 @@ const buildDashboard = (
 
   // ── Trucks tab ─────────────────────────────────────────────────────────────
   const truckRows = trucks.map(t => {
-    const js = `fillTruck('${jsStr(t.id)}','${jsStr(t.name)}','${jsStr(t.handle)}','${jsStr(t.specialty)}','${jsStr(t.body)}','${jsStr(t.gradient)}','${jsStr(t.badgeBg)}','${jsStr(t.badgeColor)}')`;
+    const js = `fillTruck('${jsStr(t.id)}','${jsStr(t.name)}','${jsStr(t.handle)}','${jsStr(t.specialty)}','${jsStr(t.body)}')`;
+    const thumb = `<img src="/truck-image/${t.id}" alt="" class="menu-thumb"
+      onerror="this.classList.add('menu-thumb--missing')"/>`;
     return `<tr>
-      <td><span class="db-badge" style="background:${t.badgeBg};color:${t.badgeColor}">${t.name}</span></td>
+      <td style="display:flex;align-items:center;gap:10px">${thumb}${t.name}</td>
       <td style="color:rgba(255,255,255,.55)">${t.handle}</td>
       <td>${t.specialty}</td>
       <td><div class="db-tbl-actions">
@@ -1202,6 +1221,7 @@ const buildDashboard = (
     <h2 class="db-card__title" id="truck-form-title">Add Truck</h2>
     <form method="POST" action="/dashboard/save-truck" id="truck-form">
       <input type="hidden" name="id" id="truck-id"/>
+      <input type="hidden" name="truck_image_data" id="truck-image-data"/>
       <div class="db-form-grid">
         <div class="fld"><label>Truck Name</label>
           <input type="text" name="name" id="truck-name" placeholder="e.g. Fire One" required/></div>
@@ -1213,13 +1233,13 @@ const buildDashboard = (
           <textarea name="body" id="truck-body" rows="3"
             placeholder="Short description shown on the truck card..." required
             style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:10px 12px;color:#fff;font-size:.9rem;resize:vertical"></textarea></div>
-        <div class="fld"><label>Card Gradient</label>
-          <input type="text" name="gradient" id="truck-gradient"
-            placeholder="linear-gradient(140deg,#7C2D12,#EA580C)" required/></div>
-        <div class="fld"><label>Badge Background</label>
-          <input type="text" name="badgeBg" id="truck-badgeBg" placeholder="#FEE2E2" required/></div>
-        <div class="fld"><label>Badge Text Color</label>
-          <input type="text" name="badgeColor" id="truck-badgeColor" placeholder="#9A1515" required/></div>
+        <div class="fld" style="grid-column:1/-1"><label>Truck Photo</label>
+          <input type="file" id="truck-image-file" accept="image/*" onchange="pickTruckImg(this)"/>
+          <p style="font-size:.78rem;color:rgba(255,255,255,.3);margin-top:6px">
+            Leave blank to keep existing photo. Images are compressed automatically.
+          </p>
+          <img id="truck-image-preview" class="img-preview" alt="preview"/>
+        </div>
         <div class="fld" style="display:flex;gap:10px;align-items:flex-end">
           <button type="submit" class="abtn abtn--fire" id="truck-submit">Add Truck</button>
           <button type="button" class="abtn abtn--ghost" id="truck-cancel"
@@ -1390,15 +1410,38 @@ function cancelSched(){
   document.getElementById('sched-submit').textContent='Add Location';
   document.getElementById('sched-cancel').style.display='none';
 }
-function fillTruck(id,name,handle,specialty,body,gradient,badgeBg,badgeColor){
+function pickTruckImg(input){
+  if(!input.files||!input.files[0])return;
+  const file=input.files[0];
+  const img=new Image();
+  const url=URL.createObjectURL(file);
+  img.onload=function(){
+    URL.revokeObjectURL(url);
+    const MAX=600;
+    const scale=Math.min(1,MAX/Math.max(img.width,img.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(img.width*scale);
+    canvas.height=Math.round(img.height*scale);
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    const dataUrl=canvas.toDataURL('image/jpeg',0.72);
+    document.getElementById('truck-image-data').value=dataUrl;
+    const preview=document.getElementById('truck-image-preview');
+    preview.src=dataUrl;
+    preview.classList.add('img-preview--visible');
+  };
+  img.src=url;
+}
+function fillTruck(id,name,handle,specialty,body){
   document.getElementById('truck-id').value=id;
   document.getElementById('truck-name').value=name;
   document.getElementById('truck-handle').value=handle;
   document.getElementById('truck-specialty').value=specialty;
   document.getElementById('truck-body').value=body;
-  document.getElementById('truck-gradient').value=gradient;
-  document.getElementById('truck-badgeBg').value=badgeBg;
-  document.getElementById('truck-badgeColor').value=badgeColor;
+  document.getElementById('truck-image-data').value='';
+  const preview=document.getElementById('truck-image-preview');
+  preview.src='/truck-image/'+id+'?t='+Date.now();
+  preview.classList.add('img-preview--visible');
+  preview.onerror=()=>preview.classList.remove('img-preview--visible');
   document.getElementById('truck-form-title').textContent='Edit Truck';
   document.getElementById('truck-submit').textContent='Save Changes';
   document.getElementById('truck-cancel').style.display='inline-flex';
@@ -1407,6 +1450,8 @@ function fillTruck(id,name,handle,specialty,body,gradient,badgeBg,badgeColor){
 function cancelTruck(){
   document.getElementById('truck-form').reset();
   document.getElementById('truck-id').value='';
+  document.getElementById('truck-image-data').value='';
+  document.getElementById('truck-image-preview').classList.remove('img-preview--visible');
   document.getElementById('truck-form-title').textContent='Add Truck';
   document.getElementById('truck-submit').textContent='Add Truck';
   document.getElementById('truck-cancel').style.display='none';
@@ -1541,15 +1586,15 @@ const handleRequest = async (req: Request): Promise<Response> => {
     if (!(await isAuthed(req))) return redirect("/login");
     const form = await req.formData();
     const id = (form.get("id") ?? "").toString().trim();
+    const truckImageData = (form.get("truck_image_data") ?? "").toString().trim();
+    const resolvedTruckId = id || crypto.randomUUID();
+    if (truckImageData) await saveTruckImage(resolvedTruckId, truckImageData);
     const entry: TruckEntry = {
-      id: id || crypto.randomUUID(),
-      name:       (form.get("name")       ?? "").toString(),
-      handle:     (form.get("handle")     ?? "").toString(),
-      specialty:  (form.get("specialty")  ?? "").toString(),
-      body:       (form.get("body")       ?? "").toString(),
-      gradient:   (form.get("gradient")   ?? "").toString(),
-      badgeBg:    (form.get("badgeBg")    ?? "").toString(),
-      badgeColor: (form.get("badgeColor") ?? "").toString(),
+      id:        resolvedTruckId,
+      name:      (form.get("name")      ?? "").toString(),
+      handle:    (form.get("handle")    ?? "").toString(),
+      specialty: (form.get("specialty") ?? "").toString(),
+      body:      (form.get("body")      ?? "").toString(),
     };
     const trucks = await getTrucks();
     if (id) { const i = trucks.findIndex(t => t.id === id); if (i >= 0) trucks[i] = entry; else trucks.push(entry); }
@@ -1562,7 +1607,11 @@ const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === "POST" && path === "/dashboard/delete-truck") {
     if (!(await isAuthed(req))) return redirect("/login");
     const form = await req.formData();
-    await saveTrucks((await getTrucks()).filter(t => t.id !== (form.get("id") ?? "").toString()));
+    const delTruckId = (form.get("id") ?? "").toString();
+    await Promise.all([
+      saveTrucks((await getTrucks()).filter(t => t.id !== delTruckId)),
+      deleteTruckImage(delTruckId),
+    ]);
     return redirect("/dashboard?tab=trucks");
   }
 
@@ -1614,6 +1663,19 @@ const handleRequest = async (req: Request): Promise<Response> => {
     };
     await saveSettings(s);
     return redirect("/dashboard?tab=settings");
+  }
+
+  // GET /truck-image/{id} — serve truck photo from KV
+  if (req.method === "GET" && path.startsWith("/truck-image/")) {
+    const imgId = path.slice("/truck-image/".length);
+    const data = await getTruckImage(imgId);
+    if (!data) return new Response(null, { status: 404 });
+    const comma = data.indexOf(",");
+    const mime  = data.slice(5, comma).split(";")[0];
+    const bytes = Uint8Array.from(atob(data.slice(comma + 1)), c => c.charCodeAt(0));
+    return new Response(bytes, {
+      headers: { "Content-Type": mime, "Cache-Control": "public,max-age=31536000,immutable" },
+    });
   }
 
   // GET /menu-image/{id} — serve compressed image stored in KV
