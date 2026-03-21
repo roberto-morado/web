@@ -111,6 +111,8 @@ type MenuItem = {
   price: string;
 };
 
+type GalleryPhoto = { id: string };
+
 type SiteSettings = {
   phone:     string; // display format, e.g. "(555) 340-0300"
   email:     string;
@@ -246,6 +248,42 @@ const saveTruckImage = async (id: string, data: string): Promise<void> => {
     ),
     kv.set(["truck_image", id, "n"], count),
   ]);
+};
+const getGallery = async (): Promise<GalleryPhoto[]> => {
+  return (await (await getKv()).get<GalleryPhoto[]>(["gallery"])).value ?? [];
+};
+const saveGallery = async (photos: GalleryPhoto[]): Promise<void> => {
+  await (await getKv()).set(["gallery"], photos);
+};
+const getGalleryImage = async (id: string): Promise<string> => {
+  const kv = await getKv();
+  const nr = await kv.get<number>(["gallery_image", id, "n"]);
+  if (!nr.value) return "";
+  const chunks = await Promise.all(
+    Array.from({ length: nr.value }, (_, i) =>
+      kv.get<string>(["gallery_image", id, i]).then(r => r.value ?? "")
+    )
+  );
+  return chunks.join("");
+};
+const saveGalleryImage = async (id: string, data: string): Promise<void> => {
+  const kv = await getKv();
+  const count = Math.ceil(data.length / IMG_CHUNK);
+  await Promise.all([
+    ...Array.from({ length: count }, (_, i) =>
+      kv.set(["gallery_image", id, i], data.slice(i * IMG_CHUNK, (i + 1) * IMG_CHUNK))
+    ),
+    kv.set(["gallery_image", id, "n"], count),
+  ]);
+};
+const deleteGalleryImage = async (id: string): Promise<void> => {
+  const kv = await getKv();
+  const nr = await kv.get<number>(["gallery_image", id, "n"]);
+  if (!nr.value) return;
+  const tx = kv.atomic();
+  for (let i = 0; i < nr.value; i++) tx.delete(["gallery_image", id, i]);
+  tx.delete(["gallery_image", id, "n"]);
+  await tx.commit();
 };
 const deleteTruckImage = async (id: string): Promise<void> => {
   const kv = await getKv();
@@ -580,8 +618,11 @@ const buildStyles = (): string => `
   .gallery-item { border-radius: var(--r); overflow: hidden; }
   .gallery-item:nth-child(1) { grid-column: span 2; }
   .gallery-item:nth-child(6) { grid-column: span 2; }
-  .gallery-ph { width: 100%; height: 100%; transition: transform 0.45s ease; }
+  .gallery-ph { width: 100%; height: 100%; transition: transform 0.45s ease; object-fit: cover; display: block; }
   .gallery-item:hover .gallery-ph { transform: scale(1.06); }
+  .gallery-dash-grid { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+  .gallery-dash-item { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .gallery-dash-thumb { width: 130px; height: 98px; object-fit: cover; border-radius: 6px; background: rgba(255,255,255,.06); display: block; }
 
   /* Contact / follow */
   .contact-inner {
@@ -965,19 +1006,27 @@ const buildMenu = (items: MenuItem[]): string => `
   </div>
 </section>`;
 
-const buildGallery = (): string => `
+const buildGallery = (photos: GalleryPhoto[]): string => {
+  const items = photos.length > 0
+    ? photos.map(p => `
+      <div class="gallery-item" role="listitem">
+        <img src="/gallery-image/${p.id}" alt="Gallery photo" class="gallery-ph"/>
+      </div>`)
+    : GALLERY.map((g, i) => `
+      <div class="gallery-item" role="listitem">
+        <div class="gallery-ph" style="background:${g}" aria-label="Food photo placeholder ${i + 1}"></div>
+      </div>`);
+  return `
 <section class="section" id="gallery" aria-labelledby="gallery-title">
   <div class="container">
     <p class="eyebrow">Gallery</p>
     <h2 class="section-title" id="gallery-title">The food speaks for itself.</h2>
     <div class="gallery-grid" role="list" aria-label="Food photography gallery">
-      ${GALLERY.map((g, i) => `
-      <div class="gallery-item" role="listitem">
-        <div class="gallery-ph" style="background:${g}" aria-label="Food photo placeholder ${i + 1}"></div>
-      </div>`).join("")}
+      ${items.join("")}
     </div>
   </div>
 </section>`;
+};
 
 const buildCTA = (): string => `
 <section class="section section--dark" aria-label="Call to action">
@@ -1051,7 +1100,7 @@ const buildFooter = (year: number): string => `
 
 const buildPage = async (): Promise<string> => {
   const year  = new Date().getFullYear();
-  const [sched, trucks, menuItems, settings] = await Promise.all([getSchedule(), getTrucks(), getMenu(), getSettings()]);
+  const [sched, trucks, menuItems, settings, gallery] = await Promise.all([getSchedule(), getTrucks(), getMenu(), getSettings(), getGallery()]);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1073,7 +1122,7 @@ const buildPage = async (): Promise<string> => {
     ${buildTrucks(trucks)}
     ${buildSchedule(sched, trucks)}
     ${buildMenu(menuItems)}
-    ${buildGallery()}
+    ${buildGallery(gallery)}
     ${buildCTA()}
     ${buildContact(settings)}
   </main>
@@ -1122,7 +1171,8 @@ const buildDashboard = (
   trucks: TruckEntry[],
   menuItems: MenuItem[],
   settings: SiteSettings,
-  activeTab: "locations" | "trucks" | "menu" | "settings" = "locations",
+  galleryPhotos: GalleryPhoto[],
+  activeTab: "locations" | "trucks" | "menu" | "gallery" | "settings" = "locations",
   flash?: string,
 ): string => {
   const DAY_ORDER = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
@@ -1358,14 +1408,50 @@ const buildDashboard = (
     { id:"locations", label:"Locations" },
     { id:"trucks",    label:"Trucks" },
     { id:"menu",      label:"Menu" },
+    { id:"gallery",   label:"Gallery" },
     { id:"settings",  label:"Settings" },
   ];
   const tabNav = tabs.map(tab =>
     `<a href="/dashboard?tab=${tab.id}" class="db-tab${activeTab === tab.id ? " db-tab--active" : ""}">${tab.label}</a>`
   ).join("");
 
-  const content = activeTab === "trucks" ? trucksTab
-    : activeTab === "menu"     ? menuTab
+  // ── Gallery tab ────────────────────────────────────────────────────────────
+  const galleryTab = `
+  <div class="db-card">
+    <h2 class="db-card__title">Upload Photo</h2>
+    <form method="POST" action="/dashboard/upload-gallery" id="gallery-form">
+      <input type="hidden" name="image_data" id="gallery-image-data"/>
+      <div class="db-form-grid">
+        <div class="fld" style="grid-column:1/-1"><label>Photo</label>
+          <input type="file" id="gallery-image-file" accept="image/*" onchange="pickGalleryImg(this)"/>
+          <img id="gallery-image-preview" class="img-preview" alt="preview"/>
+        </div>
+        <div class="fld">
+          <button type="submit" class="abtn abtn--fire" id="gallery-submit" disabled>Upload Photo</button>
+        </div>
+      </div>
+    </form>
+  </div>
+  <div class="db-card">
+    <h2 class="db-card__title">Gallery — ${galleryPhotos.length} ${galleryPhotos.length === 1 ? "photo" : "photos"}</h2>
+    ${galleryPhotos.length === 0
+      ? `<p style="color:rgba(255,255,255,.4);font-size:.9rem">No photos yet. Upload one above.</p>`
+      : `<div class="gallery-dash-grid">
+          ${galleryPhotos.map((p, i) => `
+          <div class="gallery-dash-item">
+            <img src="/gallery-image/${p.id}" alt="Photo ${i + 1}" class="gallery-dash-thumb"/>
+            <form method="POST" action="/dashboard/delete-gallery"
+              onsubmit="return confirm('Delete this photo?')">
+              <input type="hidden" name="id" value="${p.id}"/>
+              <button type="submit" class="abtn abtn--danger">Delete</button>
+            </form>
+          </div>`).join("")}
+        </div>`}
+  </div>`;
+
+  const content = activeTab === "trucks"  ? trucksTab
+    : activeTab === "menu"    ? menuTab
+    : activeTab === "gallery" ? galleryTab
     : activeTab === "settings" ? settingsTab
     : locationsTab;
 
@@ -1455,6 +1541,28 @@ function cancelTruck(){
   document.getElementById('truck-form-title').textContent='Add Truck';
   document.getElementById('truck-submit').textContent='Add Truck';
   document.getElementById('truck-cancel').style.display='none';
+}
+function pickGalleryImg(input){
+  if(!input.files||!input.files[0])return;
+  const file=input.files[0];
+  const img=new Image();
+  const url=URL.createObjectURL(file);
+  img.onload=function(){
+    URL.revokeObjectURL(url);
+    const MAX=800;
+    const scale=Math.min(1,MAX/Math.max(img.width,img.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(img.width*scale);
+    canvas.height=Math.round(img.height*scale);
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    const dataUrl=canvas.toDataURL('image/jpeg',0.78);
+    document.getElementById('gallery-image-data').value=dataUrl;
+    const preview=document.getElementById('gallery-image-preview');
+    preview.src=dataUrl;
+    preview.classList.add('img-preview--visible');
+    document.getElementById('gallery-submit').disabled=false;
+  };
+  img.src=url;
 }
 function pickMenuImg(input){
   if(!input.files||!input.files[0])return;
@@ -1548,9 +1656,9 @@ const handleRequest = async (req: Request): Promise<Response> => {
   // GET /dashboard
   if (req.method === "GET" && path === "/dashboard") {
     if (!(await isAuthed(req))) return redirect("/login");
-    const tab = (url.searchParams.get("tab") ?? "locations") as "locations"|"trucks"|"menu"|"settings";
-    const [entries, trucks, menuItems, settings] = await Promise.all([getSchedule(), getTrucks(), getMenu(), getSettings()]);
-    return html(buildDashboard(entries, trucks, menuItems, settings, tab));
+    const tab = (url.searchParams.get("tab") ?? "locations") as "locations"|"trucks"|"menu"|"gallery"|"settings";
+    const [entries, trucks, menuItems, settings, gallery] = await Promise.all([getSchedule(), getTrucks(), getMenu(), getSettings(), getGallery()]);
+    return html(buildDashboard(entries, trucks, menuItems, settings, gallery, tab));
   }
 
   // POST /dashboard/save-location (add or edit schedule entry)
@@ -1663,6 +1771,46 @@ const handleRequest = async (req: Request): Promise<Response> => {
     };
     await saveSettings(s);
     return redirect("/dashboard?tab=settings");
+  }
+
+  // GET /gallery-image/{id}
+  if (req.method === "GET" && path.startsWith("/gallery-image/")) {
+    const imgId = path.slice("/gallery-image/".length);
+    const data = await getGalleryImage(imgId);
+    if (!data) return new Response(null, { status: 404 });
+    const comma = data.indexOf(",");
+    const mime  = data.slice(5, comma).split(";")[0];
+    const bytes = Uint8Array.from(atob(data.slice(comma + 1)), c => c.charCodeAt(0));
+    return new Response(bytes, {
+      headers: { "Content-Type": mime, "Cache-Control": "public,max-age=31536000,immutable" },
+    });
+  }
+
+  // POST /dashboard/upload-gallery
+  if (req.method === "POST" && path === "/dashboard/upload-gallery") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const form = await req.formData();
+    const imageData = (form.get("image_data") ?? "").toString().trim();
+    if (imageData) {
+      const photoId = crypto.randomUUID();
+      await saveGalleryImage(photoId, imageData);
+      const photos = await getGallery();
+      photos.push({ id: photoId });
+      await saveGallery(photos);
+    }
+    return redirect("/dashboard?tab=gallery");
+  }
+
+  // POST /dashboard/delete-gallery
+  if (req.method === "POST" && path === "/dashboard/delete-gallery") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const form = await req.formData();
+    const delId = (form.get("id") ?? "").toString();
+    await Promise.all([
+      saveGallery((await getGallery()).filter(p => p.id !== delId)),
+      deleteGalleryImage(delId),
+    ]);
+    return redirect("/dashboard?tab=gallery");
   }
 
   // GET /truck-image/{id} — serve truck photo from KV
