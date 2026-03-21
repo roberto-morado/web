@@ -83,12 +83,12 @@ const DEFAULT_SCHEDULE = [
 // =============================================================================
 
 const DEFAULT_MENU = [
-  { truck:"Fire One",   name:"The OG Smash",     price:"$13", desc:"Double smash patty, American cheese, house pickles, special sauce.",           gradient:"linear-gradient(140deg,#92400E,#EA580C)" },
-  { truck:"Fire Two",   name:"Brisket Plate",    price:"$18", desc:"12-hour smoked brisket, two sides, pickled onion, Texas toast.",               gradient:"linear-gradient(140deg,#78350F,#B45309)" },
-  { truck:"Fire Three", name:"Harvest Bowl",     price:"$14", desc:"Roasted grains, charred greens, tahini, crispy chickpea, hot honey.",          gradient:"linear-gradient(140deg,#14532D,#65A30D)" },
-  { truck:"Fire One",   name:"Fire Fries",       price:"$8",  desc:"Twice-cooked, fire-spiced, parmesan dusted. Served with comeback sauce.",      gradient:"linear-gradient(140deg,#B45309,#F59E0B)" },
-  { truck:"Fire Two",   name:"Pulled Pork Wrap", price:"$15", desc:"Slow-pulled shoulder, house slaw, jalapeño aioli, toasted flour tortilla.",    gradient:"linear-gradient(140deg,#881337,#E11D48)" },
-  { truck:"Fire Three", name:"Street Taco Trio", price:"$12", desc:"Three street tacos, choice of protein, fresh pico, crema, lime.",             gradient:"linear-gradient(140deg,#713F12,#CA8A04)" },
+  { truck:"Fire One",   name:"The OG Smash",     price:"$13", desc:"Double smash patty, American cheese, house pickles, special sauce.",           image:"" },
+  { truck:"Fire Two",   name:"Brisket Plate",    price:"$18", desc:"12-hour smoked brisket, two sides, pickled onion, Texas toast.",               image:"" },
+  { truck:"Fire Three", name:"Harvest Bowl",     price:"$14", desc:"Roasted grains, charred greens, tahini, crispy chickpea, hot honey.",          image:"" },
+  { truck:"Fire One",   name:"Fire Fries",       price:"$8",  desc:"Twice-cooked, fire-spiced, parmesan dusted. Served with comeback sauce.",      image:"" },
+  { truck:"Fire Two",   name:"Pulled Pork Wrap", price:"$15", desc:"Slow-pulled shoulder, house slaw, jalapeño aioli, toasted flour tortilla.",    image:"" },
+  { truck:"Fire Three", name:"Street Taco Trio", price:"$12", desc:"Three street tacos, choice of protein, fresh pico, crema, lime.",             image:"" },
 ];
 
 // =============================================================================
@@ -127,7 +127,7 @@ type MenuItem = {
   name:     string;
   desc:     string;
   price:    string;
-  gradient: string;
+  image:    string; // base64 data URL, or "" for no image
 };
 
 type SiteSettings = {
@@ -477,7 +477,7 @@ const buildStyles = (): string => `
   /* Menu */
   .menu-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 24px; margin-top: 52px; }
   .menu-item { background: var(--white); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
-  .menu-item__img { aspect-ratio: 16/9; display: flex; align-items: flex-end; padding: 14px; }
+  .menu-item__img { aspect-ratio: 16/9; display: flex; align-items: flex-end; padding: 14px; background: #1C1108; overflow: hidden; }
   .menu-item__img-label {
     font-family: var(--fd); font-size: 0.68rem; letter-spacing: 0.1em;
     text-transform: uppercase; color: rgba(255,255,255,0.40);
@@ -681,6 +681,20 @@ const buildStyles = (): string => `
   .db-table tr:hover td { background: rgba(255,255,255,.02); }
   .db-tbl-actions { display: flex; gap: 8px; }
   .db-badge { display: inline-block; font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 100px; white-space: nowrap; }
+  .menu-thumb { width: 48px; height: 36px; object-fit: cover; border-radius: 4px; background: rgba(255,255,255,.06); display: block; }
+  .menu-thumb--empty { width: 48px; height: 36px; border-radius: 4px; background: rgba(255,255,255,.06); display: inline-block; }
+  .img-preview { margin-top: 8px; max-width: 160px; max-height: 100px; border-radius: 6px; display: none; }
+  .img-preview--visible { display: block; }
+  input[type="file"] { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 6px;
+    padding: 8px 10px; color: rgba(255,255,255,.7); font-size: .85rem; width: 100%; cursor: pointer; }
+  input[type="file"]::file-selector-button { background: var(--accent); color: #fff; border: none; border-radius: 4px;
+    padding: 4px 10px; font-size: .78rem; font-weight: 700; cursor: pointer; margin-right: 10px; }
+  @media (max-width: 640px) {
+    .db-header { height: auto; min-height: 56px; padding: 10px 16px; flex-wrap: wrap; gap: 8px; }
+    .db-tab-nav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; flex-shrink: 0; }
+    .db-tab-nav::-webkit-scrollbar { display: none; }
+    .db-main { padding: 20px 16px; }
+  }
 `;
 
 // =============================================================================
@@ -883,8 +897,10 @@ const buildMenu = (items: MenuItem[]): string => `
     <div class="menu-grid" role="list">
       ${items.map(item => `
       <div class="menu-item" role="listitem">
-        <div class="menu-item__img" style="background:${item.gradient}">
-          <span class="menu-item__img-label">[ Food Photography ]</span>
+        <div class="menu-item__img">
+          ${item.image
+            ? `<img src="${item.image}" alt="${item.name}" style="width:100%;height:100%;object-fit:cover;display:block"/>`
+            : `<span class="menu-item__img-label">[ Photo coming soon ]</span>`}
         </div>
         <div class="menu-item__body">
           <p class="menu-item__truck">${item.truck}</p>
@@ -1190,9 +1206,12 @@ const buildDashboard = (
   // ── Menu tab ───────────────────────────────────────────────────────────────
   const menuTruckOptions = trucks.map(t => `<option value="${t.name}">${t.name}</option>`).join("");
   const menuRows = menuItems.map(m => {
-    const js = `fillMenu('${jsStr(m.id)}','${jsStr(m.truck)}','${jsStr(m.name)}','${jsStr(m.desc)}','${jsStr(m.price)}','${jsStr(m.gradient)}')`;
+    const js = `fillMenu('${jsStr(m.id)}','${jsStr(m.truck)}','${jsStr(m.name)}','${jsStr(m.desc)}','${jsStr(m.price)}')`;
+    const thumb = m.image
+      ? `<img id="menu-thumb-${m.id}" src="${m.image}" alt="" class="menu-thumb"/>`
+      : `<span id="menu-thumb-${m.id}" class="menu-thumb--empty"></span>`;
     return `<tr>
-      <td>${m.name}</td>
+      <td style="display:flex;align-items:center;gap:10px">${thumb}${m.name}</td>
       <td style="color:rgba(255,255,255,.55)">${m.truck}</td>
       <td style="color:rgba(255,255,255,.55)">${m.price}</td>
       <td>${m.desc}</td>
@@ -1210,8 +1229,9 @@ const buildDashboard = (
   const menuTab = `
   <div class="db-card">
     <h2 class="db-card__title" id="menu-form-title">Add Menu Item</h2>
-    <form method="POST" action="/dashboard/save-menu" id="menu-form">
+    <form method="POST" action="/dashboard/save-menu" id="menu-form" enctype="multipart/form-data">
       <input type="hidden" name="id" id="menu-id"/>
+      <input type="hidden" name="existing_image" id="menu-existing-image"/>
       <div class="db-form-grid">
         <div class="fld"><label>Item Name</label>
           <input type="text" name="name" id="menu-name" placeholder="e.g. The OG Smash" required/></div>
@@ -1223,9 +1243,11 @@ const buildDashboard = (
           <textarea name="desc" id="menu-desc" rows="2"
             placeholder="Short item description..." required
             style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:10px 12px;color:#fff;font-size:.9rem;resize:vertical"></textarea></div>
-        <div class="fld"><label>Card Gradient</label>
-          <input type="text" name="gradient" id="menu-gradient"
-            placeholder="linear-gradient(140deg,#92400E,#EA580C)" required/></div>
+        <div class="fld" style="grid-column:1/-1"><label>Item Photo</label>
+          <input type="file" name="image_file" id="menu-image-file" accept="image/*"
+            onchange="previewMenuImg(this)"/>
+          <img id="menu-image-preview" class="img-preview" alt="preview"/>
+        </div>
         <div class="fld" style="display:flex;gap:10px;align-items:flex-end">
           <button type="submit" class="abtn abtn--fire" id="menu-submit">Add Item</button>
           <button type="button" class="abtn abtn--ghost" id="menu-cancel"
@@ -1353,13 +1375,26 @@ function cancelTruck(){
   document.getElementById('truck-submit').textContent='Add Truck';
   document.getElementById('truck-cancel').style.display='none';
 }
-function fillMenu(id,truck,name,desc,price,gradient){
+function previewMenuImg(input){
+  const preview=document.getElementById('menu-image-preview');
+  if(input.files&&input.files[0]){
+    const reader=new FileReader();
+    reader.onload=e=>{preview.src=e.target.result;preview.classList.add('img-preview--visible');};
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+function fillMenu(id,truck,name,desc,price){
+  const thumb=document.getElementById('menu-thumb-'+id);
+  const existingSrc=(thumb&&thumb.tagName==='IMG')?thumb.src:'';
   document.getElementById('menu-id').value=id;
   document.getElementById('menu-truck').value=truck;
   document.getElementById('menu-name').value=name;
   document.getElementById('menu-desc').value=desc;
   document.getElementById('menu-price').value=price;
-  document.getElementById('menu-gradient').value=gradient;
+  document.getElementById('menu-existing-image').value=existingSrc;
+  const preview=document.getElementById('menu-image-preview');
+  if(existingSrc){preview.src=existingSrc;preview.classList.add('img-preview--visible');}
+  else{preview.classList.remove('img-preview--visible');}
   document.getElementById('menu-form-title').textContent='Edit Menu Item';
   document.getElementById('menu-submit').textContent='Save Changes';
   document.getElementById('menu-cancel').style.display='inline-flex';
@@ -1368,6 +1403,8 @@ function fillMenu(id,truck,name,desc,price,gradient){
 function cancelMenu(){
   document.getElementById('menu-form').reset();
   document.getElementById('menu-id').value='';
+  document.getElementById('menu-existing-image').value='';
+  document.getElementById('menu-image-preview').classList.remove('img-preview--visible');
   document.getElementById('menu-form-title').textContent='Add Menu Item';
   document.getElementById('menu-submit').textContent='Add Item';
   document.getElementById('menu-cancel').style.display='none';
@@ -1484,13 +1521,21 @@ const handleRequest = async (req: Request): Promise<Response> => {
     if (!(await isAuthed(req))) return redirect("/login");
     const form = await req.formData();
     const id = (form.get("id") ?? "").toString().trim();
+    // Resolve image: prefer newly uploaded file, fall back to existing base64
+    let image = (form.get("existing_image") ?? "").toString();
+    const imgFile = form.get("image_file");
+    if (imgFile instanceof File && imgFile.size > 0) {
+      const buf = await imgFile.arrayBuffer();
+      const b64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+      image = `data:${imgFile.type};base64,${b64}`;
+    }
     const entry: MenuItem = {
       id: id || crypto.randomUUID(),
-      truck:    (form.get("truck")    ?? "").toString(),
-      name:     (form.get("name")     ?? "").toString(),
-      desc:     (form.get("desc")     ?? "").toString(),
-      price:    (form.get("price")    ?? "").toString(),
-      gradient: (form.get("gradient") ?? "").toString(),
+      truck: (form.get("truck") ?? "").toString(),
+      name:  (form.get("name")  ?? "").toString(),
+      desc:  (form.get("desc")  ?? "").toString(),
+      price: (form.get("price") ?? "").toString(),
+      image,
     };
     const items = await getMenu();
     if (id) { const i = items.findIndex(m => m.id === id); if (i >= 0) items[i] = entry; else items.push(entry); }
