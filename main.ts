@@ -116,11 +116,12 @@ type GalleryPhoto = { id: string };
 type StorySettings = { videoUrl: string };
 
 type SiteSettings = {
-  phone:     string; // display format, e.g. "(555) 340-0300"
-  email:     string;
-  tagline:   string;
-  instagram: string; // handle without @, e.g. "threefireskitchen"
-  facebook:  string; // page slug, e.g. "threefireskitchen"
+  phone:       string; // display format, e.g. "(555) 340-0300"
+  email:       string;
+  tagline:     string;
+  instagram:   string; // handle without @, e.g. "threefireskitchen"
+  facebook:    string; // page slug, e.g. "threefireskitchen"
+  accentColor: string; // hex, e.g. "#E8420A"
 };
 
 // =============================================================================
@@ -153,11 +154,12 @@ const ensureSeeded = async (): Promise<void> => {
   }
   if (existingSettings.value === null) {
     await kv.set(["settings"], {
-      phone:     BUSINESS.phone,
-      email:     BUSINESS.email,
-      tagline:   BUSINESS.tagline,
-      instagram: BUSINESS.instagram,
-      facebook:  BUSINESS.facebook,
+      phone:       BUSINESS.phone,
+      email:       BUSINESS.email,
+      tagline:     BUSINESS.tagline,
+      instagram:   BUSINESS.instagram,
+      facebook:    BUSINESS.facebook,
+      accentColor: PALETTE.accent,
     } satisfies SiteSettings);
   }
   _seeded = true;
@@ -407,14 +409,14 @@ const GALLERY = [
 // Styles
 // =============================================================================
 
-const buildStyles = (): string => `
+const buildStyles = (accentColor = PALETTE.accent): string => `
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
     --bg:       ${PALETTE.bg};
     --bg-alt:   ${PALETTE.bgAlt};
     --dark:     ${PALETTE.dark};
-    --accent:   ${PALETTE.accent};
+    --accent:   ${accentColor};
     --amber:    ${PALETTE.amber};
     --muted:    ${PALETTE.muted};
     --border:   ${PALETTE.border};
@@ -1158,7 +1160,7 @@ const buildPage = async (): Promise<string> => {
   <meta name="description" content="${settings.tagline} Three food trucks serving ${BUSINESS.area}."/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  <style>${buildStyles()}</style>
+  <style>${buildStyles(settings.accentColor || PALETTE.accent)}</style>
 </head>
 <body>
   ${buildNavbar()}
@@ -1221,7 +1223,7 @@ const buildDashboard = (
   settings: SiteSettings,
   galleryPhotos: GalleryPhoto[],
   story: StorySettings,
-  activeTab: "locations" | "trucks" | "menu" | "gallery" | "story" | "settings" = "locations",
+  activeTab: "locations" | "trucks" | "menu" | "gallery" | "story" | "settings" | "theme" = "locations",
   flash?: string,
 ): string => {
   const DAY_ORDER = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
@@ -1453,13 +1455,14 @@ const buildDashboard = (
   </div>`;
 
   // ── Assemble ───────────────────────────────────────────────────────────────
-  const tabs: Array<{id: "locations"|"trucks"|"menu"|"settings"; label: string}> = [
+  const tabs: Array<{id: "locations"|"trucks"|"menu"|"gallery"|"story"|"settings"|"theme"; label: string}> = [
     { id:"locations", label:"Locations" },
     { id:"trucks",    label:"Trucks" },
     { id:"menu",      label:"Menu" },
     { id:"gallery",   label:"Gallery" },
     { id:"story",     label:"Story" },
     { id:"settings",  label:"Settings" },
+    { id:"theme",     label:"Theme" },
   ];
   const tabNav = tabs.map(tab =>
     `<a href="/dashboard?tab=${tab.id}" class="db-tab${activeTab === tab.id ? " db-tab--active" : ""}">${tab.label}</a>`
@@ -1530,11 +1533,41 @@ const buildDashboard = (
     </form>
   </div>`;
 
+  const currentAccent = settings.accentColor || PALETTE.accent;
+  const themeTab = `
+  <div class="db-card">
+    <h2 class="db-card__title">Brand Color</h2>
+    <form method="POST" action="/dashboard/save-theme">
+      <div class="db-form-grid">
+        <div class="fld">
+          <label>Primary / Accent Color</label>
+          <div style="display:flex;align-items:center;gap:14px;margin-top:6px">
+            <input type="color" name="accentColor" value="${currentAccent}"
+              id="accent-picker"
+              style="width:52px;height:40px;padding:2px;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:transparent;cursor:pointer"/>
+            <span id="accent-hex" style="font-family:monospace;font-size:.9rem;color:rgba(255,255,255,.7)">${currentAccent}</span>
+          </div>
+          <p style="font-size:.78rem;color:rgba(255,255,255,.3);margin-top:8px">
+            Controls buttons, links, highlights, and the marquee strip across the whole site.
+          </p>
+        </div>
+        <div class="fld" style="display:flex;align-items:flex-end;gap:10px">
+          <button type="submit" class="abtn abtn--fire">Save Color</button>
+          <button type="button" class="abtn abtn--ghost"
+            onclick="document.getElementById('accent-picker').value='${PALETTE.accent}';document.getElementById('accent-hex').textContent='${PALETTE.accent}'">
+            Reset to Default
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>`;
+
   const content = activeTab === "trucks"  ? trucksTab
     : activeTab === "menu"    ? menuTab
     : activeTab === "gallery" ? galleryTab
     : activeTab === "story"   ? storyTab
     : activeTab === "settings" ? settingsTab
+    : activeTab === "theme"   ? themeTab
     : locationsTab;
 
   return `<!DOCTYPE html>
@@ -1542,7 +1575,7 @@ const buildDashboard = (
   <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
   <title>Dashboard — ${BUSINESS.name}</title>
   ${FONT_LINK}
-  <style>${buildStyles()}</style>
+  <style>${buildStyles(settings.accentColor || PALETTE.accent)}</style>
 </head><body class="adm">
 
 <header class="db-header">
@@ -1715,6 +1748,8 @@ function cancelMenu(){
   document.getElementById('menu-submit').textContent='Add Item';
   document.getElementById('menu-cancel').style.display='none';
 }
+const p=document.getElementById('accent-picker');
+if(p)p.addEventListener('input',function(){const h=document.getElementById('accent-hex');if(h)h.textContent=p.value;});
 </script>
 </body></html>`;
 };
@@ -1759,7 +1794,7 @@ const handleRequest = async (req: Request): Promise<Response> => {
   // GET /dashboard
   if (req.method === "GET" && path === "/dashboard") {
     if (!(await isAuthed(req))) return redirect("/login");
-    const tab = (url.searchParams.get("tab") ?? "locations") as "locations"|"trucks"|"menu"|"gallery"|"story"|"settings";
+    const tab = (url.searchParams.get("tab") ?? "locations") as "locations"|"trucks"|"menu"|"gallery"|"story"|"settings"|"theme";
     const [entries, trucks, menuItems, settings, gallery, story] = await Promise.all([getSchedule(), getTrucks(), getMenu(), getSettings(), getGallery(), getStory()]);
     return html(buildDashboard(entries, trucks, menuItems, settings, gallery, story, tab));
   }
@@ -1865,15 +1900,29 @@ const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === "POST" && path === "/dashboard/save-settings") {
     if (!(await isAuthed(req))) return redirect("/login");
     const form = await req.formData();
+    const existing = await getSettings();
     const s: SiteSettings = {
-      phone:     (form.get("phone")     ?? "").toString().trim(),
-      email:     (form.get("email")     ?? "").toString().trim(),
-      tagline:   (form.get("tagline")   ?? "").toString().trim(),
-      instagram: (form.get("instagram") ?? "").toString().trim().replace(/^@/, ""),
-      facebook:  (form.get("facebook")  ?? "").toString().trim(),
+      phone:       (form.get("phone")     ?? "").toString().trim(),
+      email:       (form.get("email")     ?? "").toString().trim(),
+      tagline:     (form.get("tagline")   ?? "").toString().trim(),
+      instagram:   (form.get("instagram") ?? "").toString().trim().replace(/^@/, ""),
+      facebook:    (form.get("facebook")  ?? "").toString().trim(),
+      accentColor: existing.accentColor || PALETTE.accent,
     };
     await saveSettings(s);
     return redirect("/dashboard?tab=settings");
+  }
+
+  // POST /dashboard/save-theme
+  if (req.method === "POST" && path === "/dashboard/save-theme") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const form = await req.formData();
+    const raw = (form.get("accentColor") ?? "").toString().trim();
+    const existing = await getSettings();
+    if (/^#[0-9a-fA-F]{6}$/.test(raw)) {
+      await saveSettings({ ...existing, accentColor: raw });
+    }
+    return redirect("/dashboard?tab=theme&flash=saved");
   }
 
   // GET /owner-image — serve the owner photo from KV
