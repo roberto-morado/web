@@ -589,7 +589,8 @@ const buildStyles = (): string => `
     padding: 3px 10px; border-radius: 100px; margin-bottom: 8px;
   }
   .schedule-entry__location { font-weight: 700; font-size: 0.95rem; margin-bottom: 2px; }
-  .schedule-entry__address { font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+  .schedule-entry__address { font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; text-decoration: none; }
+  .schedule-entry__address:hover { color: var(--accent); text-decoration: underline; }
   .schedule-entry__time { font-size: 0.82rem; color: var(--accent); font-weight: 600; }
 
   /* Menu */
@@ -681,18 +682,6 @@ const buildStyles = (): string => `
     padding: 10px 16px; transition: all 0.2s;
   }
   .social-link:hover { color: var(--white); border-color: var(--accent); background: rgba(232,66,10,0.1); }
-  .contact-map-ph {
-    aspect-ratio: 4/3; border-radius: var(--r); overflow: hidden;
-    border: 1px solid rgba(255,255,255,0.08);
-    background: linear-gradient(140deg, #1C1108 0%, #2C1A0A 100%);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-  }
-  .contact-map-ph__icon { font-size: 2.5rem; opacity: 0.3; }
-  .contact-map-ph__label {
-    font-family: var(--fd); font-size: 0.75rem; letter-spacing: 0.14em;
-    text-transform: uppercase; color: rgba(255,255,255,0.25);
-  }
-
   /* Footer */
   .footer { background: #0A0705; padding: 36px 0; }
   .footer__inner { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
@@ -1024,7 +1013,9 @@ const buildSchedule = (entries: ScheduleEntry[], trucks: TruckEntry[]): string =
           <div class="schedule-entry">
             <span class="schedule-badge" style="background:${badge.bg};color:${badge.color}">${e.truck}</span>
             <p class="schedule-entry__location">${e.location}</p>
-            <p class="schedule-entry__address">${e.address}</p>
+            <a class="schedule-entry__address"
+              href="https://maps.google.com/maps?q=${encodeURIComponent(e.address)}"
+              target="_blank" rel="noopener">${e.address} ↗</a>
             <p class="schedule-entry__time">⏱ ${e.time}</p>
           </div>`;
           }).join("")}
@@ -1119,9 +1110,13 @@ const buildContact = (s: SiteSettings): string => {
           ${s.facebook ? `<a href="https://facebook.com/${s.facebook}" class="social-link" target="_blank" rel="noopener" aria-label="Facebook">&#x1F310; Facebook</a>` : ""}
         </div>
       </div>
-      <div class="contact-map-ph" aria-label="Map placeholder">
-        <span class="contact-map-ph__icon">&#128506;</span>
-        <span class="contact-map-ph__label">[ Map embed — Google Maps ]</span>
+      <div>
+        <p class="eyebrow eyebrow--light" style="margin-bottom:16px">Find a Truck</p>
+        <p class="section-body section-body--light" style="margin-bottom:28px">
+          We're on the move every day. Check the schedule and tap any address
+          to open it straight in your maps app.
+        </p>
+        <a href="#schedule" class="btn btn--outline">See This Week's Locations</a>
       </div>
     </div>
   </div>
