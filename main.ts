@@ -113,6 +113,8 @@ type MenuItem = {
 
 type GalleryPhoto = { id: string };
 
+type StorySettings = { videoUrl: string };
+
 type SiteSettings = {
   phone:     string; // display format, e.g. "(555) 340-0300"
   email:     string;
@@ -249,6 +251,35 @@ const saveTruckImage = async (id: string, data: string): Promise<void> => {
     kv.set(["truck_image", id, "n"], count),
   ]);
 };
+const getStory = async (): Promise<StorySettings> => {
+  return (await (await getKv()).get<StorySettings>(["story"])).value ?? { videoUrl: "" };
+};
+const saveStory = async (s: StorySettings): Promise<void> => {
+  await (await getKv()).set(["story"], s);
+};
+// Owner photo — single image, no ID dimension needed
+const getOwnerImage = async (): Promise<string> => {
+  const kv = await getKv();
+  const nr = await kv.get<number>(["owner_image", "n"]);
+  if (!nr.value) return "";
+  const chunks = await Promise.all(
+    Array.from({ length: nr.value }, (_, i) =>
+      kv.get<string>(["owner_image", i]).then(r => r.value ?? "")
+    )
+  );
+  return chunks.join("");
+};
+const saveOwnerImage = async (data: string): Promise<void> => {
+  const kv = await getKv();
+  const count = Math.ceil(data.length / IMG_CHUNK);
+  await Promise.all([
+    ...Array.from({ length: count }, (_, i) =>
+      kv.set(["owner_image", i], data.slice(i * IMG_CHUNK, (i + 1) * IMG_CHUNK))
+    ),
+    kv.set(["owner_image", "n"], count),
+  ]);
+};
+
 const getGallery = async (): Promise<GalleryPhoto[]> => {
   return (await (await getKv()).get<GalleryPhoto[]>(["gallery"])).value ?? [];
 };
@@ -863,6 +894,16 @@ const buildMarquee = (): string => {
   return `<div class="marquee" aria-hidden="true"><div class="marquee__track">${items}</div></div>`;
 };
 
+// Converts any YouTube or Vimeo watch URL to a safe embed URL.
+// Returns the input unchanged if it is already an embed URL or unrecognised.
+const toEmbedUrl = (raw: string): string => {
+  const yt = raw.match(/(?:youtube\.com\/(?:watch\?.*v=|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (yt) return `https://www.youtube.com/embed/${yt[1]}?rel=0`;
+  const vm = raw.match(/vimeo\.com\/(\d+)/);
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}`;
+  return raw; // direct video URL or already an embed URL
+};
+
 const buildAbout = (): string => `
 <section class="section" id="about" aria-labelledby="about-title">
   <div class="container">
@@ -883,14 +924,34 @@ const buildAbout = (): string => `
         </p>
         <a href="#story" class="btn btn--outline">Watch Our Story</a>
       </div>
-      <div style="border-radius:calc(var(--r)*1.5);overflow:hidden;aspect-ratio:4/5;background:linear-gradient(140deg,#2C1A0A 0%,#7C2D12 55%,#EA580C 100%);display:flex;align-items:flex-end;padding:24px">
-        <span style="font-family:var(--fd);font-size:0.7rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.35)">[ Owner / Truck Photography ]</span>
+      <div style="border-radius:calc(var(--r)*1.5);overflow:hidden;aspect-ratio:4/5;background:linear-gradient(140deg,#2C1A0A 0%,#7C2D12 55%,#EA580C 100%);display:flex;align-items:center;justify-content:center;">
+        <img src="/owner-image" alt="Owner" style="width:100%;height:100%;object-fit:cover;display:block"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='block'"/>
+        <span style="display:none;font-family:var(--fd);font-size:0.7rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.35)">[ Owner / Truck Photography ]</span>
       </div>
     </div>
   </div>
 </section>`;
 
-const buildStory = (): string => `
+const buildStory = (videoUrl: string): string => {
+  const embedUrl = videoUrl ? toEmbedUrl(videoUrl) : "";
+  const videoSlot = embedUrl
+    ? `<div class="video-wrap" role="region" aria-label="Story video">
+        <iframe src="${embedUrl}" frameborder="0"
+          allow="autoplay; fullscreen; picture-in-picture" allowfullscreen
+          style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
+      </div>`
+    : `<div class="video-wrap" role="region" aria-label="Story video placeholder">
+        <div class="video-wrap__overlay"></div>
+        <div class="video-wrap__play">
+          <div class="video-play-btn" aria-hidden="true">&#9654;</div>
+        </div>
+        <div class="video-wrap__meta">
+          <p class="video-wrap__title">Our Story — The Full Film</p>
+          <p class="video-wrap__sub">[ Video placeholder — add a YouTube or Vimeo URL in the dashboard ]</p>
+        </div>
+      </div>`;
+  return `
 <section class="section section--dark" id="story" aria-labelledby="story-title">
   <div class="container">
     <p class="eyebrow eyebrow--light">The Story</p>
@@ -912,19 +973,11 @@ const buildStory = (): string => `
           — ${BUSINESS.name} founder
         </p>
       </div>
-      <div class="video-wrap" role="region" aria-label="Story video placeholder">
-        <div class="video-wrap__overlay"></div>
-        <div class="video-wrap__play">
-          <div class="video-play-btn" aria-hidden="true">&#9654;</div>
-        </div>
-        <div class="video-wrap__meta">
-          <p class="video-wrap__title">Our Story — The Full Film</p>
-          <p class="video-wrap__sub">[ Video placeholder — embed YouTube or Vimeo here ]</p>
-        </div>
-      </div>
+      ${videoSlot}
     </div>
   </div>
 </section>`;
+};
 
 const buildTrucks = (trucks: TruckEntry[]): string => `
 <section class="section section--alt" id="trucks" aria-labelledby="trucks-title">
@@ -1100,7 +1153,7 @@ const buildFooter = (year: number): string => `
 
 const buildPage = async (): Promise<string> => {
   const year  = new Date().getFullYear();
-  const [sched, trucks, menuItems, settings, gallery] = await Promise.all([getSchedule(), getTrucks(), getMenu(), getSettings(), getGallery()]);
+  const [sched, trucks, menuItems, settings, gallery, story] = await Promise.all([getSchedule(), getTrucks(), getMenu(), getSettings(), getGallery(), getStory()]);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1118,7 +1171,7 @@ const buildPage = async (): Promise<string> => {
     ${buildHero()}
     ${buildMarquee()}
     ${buildAbout()}
-    ${buildStory()}
+    ${buildStory(story.videoUrl)}
     ${buildTrucks(trucks)}
     ${buildSchedule(sched, trucks)}
     ${buildMenu(menuItems)}
@@ -1172,7 +1225,8 @@ const buildDashboard = (
   menuItems: MenuItem[],
   settings: SiteSettings,
   galleryPhotos: GalleryPhoto[],
-  activeTab: "locations" | "trucks" | "menu" | "gallery" | "settings" = "locations",
+  story: StorySettings,
+  activeTab: "locations" | "trucks" | "menu" | "gallery" | "story" | "settings" = "locations",
   flash?: string,
 ): string => {
   const DAY_ORDER = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
@@ -1409,6 +1463,7 @@ const buildDashboard = (
     { id:"trucks",    label:"Trucks" },
     { id:"menu",      label:"Menu" },
     { id:"gallery",   label:"Gallery" },
+    { id:"story",     label:"Story" },
     { id:"settings",  label:"Settings" },
   ];
   const tabNav = tabs.map(tab =>
@@ -1449,9 +1504,41 @@ const buildDashboard = (
         </div>`}
   </div>`;
 
+  // ── Story tab ──────────────────────────────────────────────────────────────
+  const storyTab = `
+  <div class="db-card">
+    <h2 class="db-card__title">Story</h2>
+    <form method="POST" action="/dashboard/save-story">
+      <input type="hidden" name="owner_image_data" id="story-image-data"/>
+      <div class="db-form-grid">
+        <div class="fld" style="grid-column:1/-1"><label>Owner Photo</label>
+          <input type="file" id="story-image-file" accept="image/*" onchange="pickStoryImg(this)"/>
+          <p style="font-size:.78rem;color:rgba(255,255,255,.3);margin-top:6px">
+            Leave blank to keep the existing photo. Compressed automatically.
+          </p>
+          <img id="story-image-preview" src="/owner-image?t=${Date.now()}" class="img-preview"
+            alt="Owner preview" onerror="this.classList.remove('img-preview--visible')"
+            onload="this.classList.add('img-preview--visible')"/>
+        </div>
+        <div class="fld" style="grid-column:1/-1"><label>Story Video URL</label>
+          <input type="url" name="video_url" value="${story.videoUrl}"
+            placeholder="https://www.youtube.com/watch?v=… or https://vimeo.com/…"
+            style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:10px 12px;color:#fff;font-size:.9rem"/>
+          <p style="font-size:.78rem;color:rgba(255,255,255,.3);margin-top:6px">
+            Paste a YouTube or Vimeo URL — it will be embedded on the site. Leave blank to hide the video.
+          </p>
+        </div>
+        <div class="fld">
+          <button type="submit" class="abtn abtn--fire">Save Story</button>
+        </div>
+      </div>
+    </form>
+  </div>`;
+
   const content = activeTab === "trucks"  ? trucksTab
     : activeTab === "menu"    ? menuTab
     : activeTab === "gallery" ? galleryTab
+    : activeTab === "story"   ? storyTab
     : activeTab === "settings" ? settingsTab
     : locationsTab;
 
@@ -1541,6 +1628,27 @@ function cancelTruck(){
   document.getElementById('truck-form-title').textContent='Add Truck';
   document.getElementById('truck-submit').textContent='Add Truck';
   document.getElementById('truck-cancel').style.display='none';
+}
+function pickStoryImg(input){
+  if(!input.files||!input.files[0])return;
+  const file=input.files[0];
+  const img=new Image();
+  const url=URL.createObjectURL(file);
+  img.onload=function(){
+    URL.revokeObjectURL(url);
+    const MAX=800;
+    const scale=Math.min(1,MAX/Math.max(img.width,img.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(img.width*scale);
+    canvas.height=Math.round(img.height*scale);
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    const dataUrl=canvas.toDataURL('image/jpeg',0.78);
+    document.getElementById('story-image-data').value=dataUrl;
+    const preview=document.getElementById('story-image-preview');
+    preview.src=dataUrl;
+    preview.classList.add('img-preview--visible');
+  };
+  img.src=url;
 }
 function pickGalleryImg(input){
   if(!input.files||!input.files[0])return;
@@ -1656,9 +1764,9 @@ const handleRequest = async (req: Request): Promise<Response> => {
   // GET /dashboard
   if (req.method === "GET" && path === "/dashboard") {
     if (!(await isAuthed(req))) return redirect("/login");
-    const tab = (url.searchParams.get("tab") ?? "locations") as "locations"|"trucks"|"menu"|"gallery"|"settings";
-    const [entries, trucks, menuItems, settings, gallery] = await Promise.all([getSchedule(), getTrucks(), getMenu(), getSettings(), getGallery()]);
-    return html(buildDashboard(entries, trucks, menuItems, settings, gallery, tab));
+    const tab = (url.searchParams.get("tab") ?? "locations") as "locations"|"trucks"|"menu"|"gallery"|"story"|"settings";
+    const [entries, trucks, menuItems, settings, gallery, story] = await Promise.all([getSchedule(), getTrucks(), getMenu(), getSettings(), getGallery(), getStory()]);
+    return html(buildDashboard(entries, trucks, menuItems, settings, gallery, story, tab));
   }
 
   // POST /dashboard/save-location (add or edit schedule entry)
@@ -1771,6 +1879,29 @@ const handleRequest = async (req: Request): Promise<Response> => {
     };
     await saveSettings(s);
     return redirect("/dashboard?tab=settings");
+  }
+
+  // GET /owner-image — serve the owner photo from KV
+  if (req.method === "GET" && path === "/owner-image") {
+    const data = await getOwnerImage();
+    if (!data) return new Response(null, { status: 404 });
+    const comma = data.indexOf(",");
+    const mime  = data.slice(5, comma).split(";")[0];
+    const bytes = Uint8Array.from(atob(data.slice(comma + 1)), c => c.charCodeAt(0));
+    return new Response(bytes, {
+      headers: { "Content-Type": mime, "Cache-Control": "public,max-age=31536000,immutable" },
+    });
+  }
+
+  // POST /dashboard/save-story
+  if (req.method === "POST" && path === "/dashboard/save-story") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const form = await req.formData();
+    const imageData = (form.get("owner_image_data") ?? "").toString().trim();
+    if (imageData) await saveOwnerImage(imageData);
+    const videoUrl = (form.get("video_url") ?? "").toString().trim();
+    await saveStory({ videoUrl });
+    return redirect("/dashboard?tab=story");
   }
 
   // GET /gallery-image/{id}
