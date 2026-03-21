@@ -12,16 +12,18 @@
 // Business — change this to rebrand
 // =============================================================================
 
+// Identity fields — change these to rebrand. Operational fields (phone, email,
+// tagline, social handles) live in Deno KV and are editable from the dashboard.
 const BUSINESS = {
   name:      "Three Fires Kitchen",
-  tagline:   "Bold Flavors. Real Fire. Street Made.",
-  phone:     "(555) 340-0300",
-  phoneHref: "tel:+15553400300",
-  email:     "hello@threefireskitchen.com",
   area:      "Greater Metro Area",
-  instagram: "@threefireskitchen",
-  facebook:  "threefireskitchen",
   founded:   "2018",
+  // Seed values — used only on first run to populate KV settings
+  phone:     "(555) 340-0300",
+  email:     "hello@threefireskitchen.com",
+  tagline:   "Bold Flavors. Real Fire. Street Made.",
+  instagram: "threefireskitchen",
+  facebook:  "threefireskitchen",
 } as const;
 
 // =============================================================================
@@ -128,6 +130,14 @@ type MenuItem = {
   gradient: string;
 };
 
+type SiteSettings = {
+  phone:     string; // display format, e.g. "(555) 340-0300"
+  email:     string;
+  tagline:   string;
+  instagram: string; // handle without @, e.g. "threefireskitchen"
+  facebook:  string; // page slug, e.g. "threefireskitchen"
+};
+
 // =============================================================================
 // Deno KV — schedule storage & session management
 // Run with: deno run --allow-net --allow-env main.ts
@@ -141,10 +151,11 @@ let _seeded = false;
 const ensureSeeded = async (): Promise<void> => {
   if (_seeded) return;
   const kv = await getKv();
-  const [existingSched, existingTrucks, existingMenu] = await Promise.all([
+  const [existingSched, existingTrucks, existingMenu, existingSettings] = await Promise.all([
     kv.get<ScheduleEntry[]>(["schedule"]),
     kv.get<TruckEntry[]>(["trucks"]),
     kv.get<MenuItem[]>(["menu"]),
+    kv.get<SiteSettings>(["settings"]),
   ]);
   if (existingSched.value === null) {
     await kv.set(["schedule"], DEFAULT_SCHEDULE.map(s => ({ ...s, id: crypto.randomUUID() })));
@@ -154,6 +165,15 @@ const ensureSeeded = async (): Promise<void> => {
   }
   if (existingMenu.value === null) {
     await kv.set(["menu"], DEFAULT_MENU.map(m => ({ ...m, id: crypto.randomUUID() })));
+  }
+  if (existingSettings.value === null) {
+    await kv.set(["settings"], {
+      phone:     BUSINESS.phone,
+      email:     BUSINESS.email,
+      tagline:   BUSINESS.tagline,
+      instagram: BUSINESS.instagram,
+      facebook:  BUSINESS.facebook,
+    } satisfies SiteSettings);
   }
   _seeded = true;
 };
@@ -178,6 +198,14 @@ const getMenu = async (): Promise<MenuItem[]> => {
   const kv = await getKv();
   return (await kv.get<MenuItem[]>(["menu"])).value ?? [];
 };
+const getSettings = async (): Promise<SiteSettings> => {
+  const r = await (await getKv()).get<SiteSettings>(["settings"]);
+  return r.value ?? { phone:"", email:"", tagline:"", instagram:"", facebook:"" };
+};
+const saveSettings = async (s: SiteSettings): Promise<void> => {
+  await (await getKv()).set(["settings"], s);
+};
+
 const saveMenu = async (entries: MenuItem[]): Promise<void> => {
   await (await getKv()).set(["menu"], entries);
 };
@@ -898,7 +926,10 @@ const buildCTA = (): string => `
   </div>
 </section>`;
 
-const buildContact = (): string => `
+const buildContact = (s: SiteSettings): string => {
+  const phoneHref = "tel:" + s.phone.replace(/\D/g, "");
+  const igHandle  = s.instagram.replace(/^@/, "");
+  return `
 <section class="section section--dark" id="contact" aria-labelledby="contact-title">
   <div class="container">
     <div class="contact-inner">
@@ -911,12 +942,11 @@ const buildContact = (): string => `
           Follow us on social for real-time location drops, daily specials,
           and behind-the-scenes content. We post before every shift.
         </p>
-        <a href="mailto:${BUSINESS.email}" class="contact-email">${BUSINESS.email}</a>
-        <a href="${BUSINESS.phoneHref}" class="contact-phone">${BUSINESS.phone}</a>
+        <a href="mailto:${s.email}" class="contact-email">${s.email}</a>
+        <a href="${phoneHref}" class="contact-phone">${s.phone}</a>
         <div class="social-links">
-          <a href="#" class="social-link" aria-label="Instagram">&#x1F4F7; Instagram</a>
-          <a href="#" class="social-link" aria-label="Facebook">&#x1F310; Facebook</a>
-          <a href="#" class="social-link" aria-label="TikTok">&#x1F3A5; TikTok</a>
+          ${igHandle ? `<a href="https://instagram.com/${igHandle}" class="social-link" target="_blank" rel="noopener" aria-label="Instagram">&#x1F4F7; Instagram</a>` : ""}
+          ${s.facebook ? `<a href="https://facebook.com/${s.facebook}" class="social-link" target="_blank" rel="noopener" aria-label="Facebook">&#x1F310; Facebook</a>` : ""}
         </div>
       </div>
       <div class="contact-map-ph" aria-label="Map placeholder">
@@ -926,6 +956,7 @@ const buildContact = (): string => `
     </div>
   </div>
 </section>`;
+};
 
 const buildFooter = (year: number): string => `
 <footer class="footer" role="contentinfo">
@@ -952,14 +983,14 @@ const buildFooter = (year: number): string => `
 
 const buildPage = async (): Promise<string> => {
   const year  = new Date().getFullYear();
-  const [sched, trucks, menuItems] = await Promise.all([getSchedule(), getTrucks(), getMenu()]);
+  const [sched, trucks, menuItems, settings] = await Promise.all([getSchedule(), getTrucks(), getMenu(), getSettings()]);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
   <title>${BUSINESS.name} — ${BUSINESS.area}</title>
-  <meta name="description" content="${BUSINESS.tagline} Three food trucks serving ${BUSINESS.area}."/>
+  <meta name="description" content="${settings.tagline} Three food trucks serving ${BUSINESS.area}."/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <style>${buildStyles()}</style>
@@ -976,7 +1007,7 @@ const buildPage = async (): Promise<string> => {
     ${buildMenu(menuItems)}
     ${buildGallery()}
     ${buildCTA()}
-    ${buildContact()}
+    ${buildContact(settings)}
   </main>
   ${buildFooter(year)}
 </body>
@@ -1022,7 +1053,8 @@ const buildDashboard = (
   entries: ScheduleEntry[],
   trucks: TruckEntry[],
   menuItems: MenuItem[],
-  activeTab: "locations" | "trucks" | "menu" = "locations",
+  settings: SiteSettings,
+  activeTab: "locations" | "trucks" | "menu" | "settings" = "locations",
   flash?: string,
 ): string => {
   const DAY_ORDER = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
@@ -1212,17 +1244,52 @@ const buildDashboard = (
         </table></div>`}
   </div>`;
 
+  // ── Settings tab ──────────────────────────────────────────────────────────
+  const settingsTab = `
+  <div class="db-card">
+    <h2 class="db-card__title">Contact &amp; Social Settings</h2>
+    <form method="POST" action="/dashboard/save-settings">
+      <div class="db-form-grid">
+        <div class="fld"><label>Phone Number</label>
+          <input type="tel" name="phone" value="${jsStr(settings.phone)}"
+            placeholder="(555) 340-0300" required/></div>
+        <div class="fld"><label>Email Address</label>
+          <input type="email" name="email" value="${jsStr(settings.email)}"
+            placeholder="hello@example.com" required/></div>
+        <div class="fld" style="grid-column:1/-1"><label>Tagline</label>
+          <input type="text" name="tagline" value="${jsStr(settings.tagline)}"
+            placeholder="Bold Flavors. Real Fire. Street Made." required/></div>
+        <div class="fld"><label>Instagram Handle</label>
+          <input type="text" name="instagram" value="${jsStr(settings.instagram)}"
+            placeholder="threefireskitchen"/></div>
+        <div class="fld"><label>Facebook Page Slug</label>
+          <input type="text" name="facebook" value="${jsStr(settings.facebook)}"
+            placeholder="threefireskitchen"/></div>
+        <div class="fld">
+          <button type="submit" class="abtn abtn--fire">Save Settings</button>
+        </div>
+      </div>
+    </form>
+    <p style="margin-top:20px;font-size:.8rem;color:rgba(255,255,255,.3)">
+      Phone href, Instagram and Facebook URLs are derived automatically from these values.
+    </p>
+  </div>`;
+
   // ── Assemble ───────────────────────────────────────────────────────────────
-  const tabs: Array<{id: "locations"|"trucks"|"menu"; label: string}> = [
+  const tabs: Array<{id: "locations"|"trucks"|"menu"|"settings"; label: string}> = [
     { id:"locations", label:"Locations" },
     { id:"trucks",    label:"Trucks" },
     { id:"menu",      label:"Menu" },
+    { id:"settings",  label:"Settings" },
   ];
   const tabNav = tabs.map(tab =>
     `<a href="/dashboard?tab=${tab.id}" class="db-tab${activeTab === tab.id ? " db-tab--active" : ""}">${tab.label}</a>`
   ).join("");
 
-  const content = activeTab === "trucks" ? trucksTab : activeTab === "menu" ? menuTab : locationsTab;
+  const content = activeTab === "trucks" ? trucksTab
+    : activeTab === "menu"     ? menuTab
+    : activeTab === "settings" ? settingsTab
+    : locationsTab;
 
   return `<!DOCTYPE html>
 <html lang="en"><head>
@@ -1349,9 +1416,9 @@ const handleRequest = async (req: Request): Promise<Response> => {
   // GET /dashboard
   if (req.method === "GET" && path === "/dashboard") {
     if (!(await isAuthed(req))) return redirect("/login");
-    const tab = (url.searchParams.get("tab") ?? "locations") as "locations"|"trucks"|"menu";
-    const [entries, trucks, menuItems] = await Promise.all([getSchedule(), getTrucks(), getMenu()]);
-    return html(buildDashboard(entries, trucks, menuItems, tab));
+    const tab = (url.searchParams.get("tab") ?? "locations") as "locations"|"trucks"|"menu"|"settings";
+    const [entries, trucks, menuItems, settings] = await Promise.all([getSchedule(), getTrucks(), getMenu(), getSettings()]);
+    return html(buildDashboard(entries, trucks, menuItems, settings, tab));
   }
 
   // POST /dashboard/save-location (add or edit schedule entry)
@@ -1438,6 +1505,21 @@ const handleRequest = async (req: Request): Promise<Response> => {
     const form = await req.formData();
     await saveMenu((await getMenu()).filter(m => m.id !== (form.get("id") ?? "").toString()));
     return redirect("/dashboard?tab=menu");
+  }
+
+  // POST /dashboard/save-settings
+  if (req.method === "POST" && path === "/dashboard/save-settings") {
+    if (!(await isAuthed(req))) return redirect("/login");
+    const form = await req.formData();
+    const s: SiteSettings = {
+      phone:     (form.get("phone")     ?? "").toString().trim(),
+      email:     (form.get("email")     ?? "").toString().trim(),
+      tagline:   (form.get("tagline")   ?? "").toString().trim(),
+      instagram: (form.get("instagram") ?? "").toString().trim().replace(/^@/, ""),
+      facebook:  (form.get("facebook")  ?? "").toString().trim(),
+    };
+    await saveSettings(s);
+    return redirect("/dashboard?tab=settings");
   }
 
   // Public site (all other routes)
