@@ -1111,8 +1111,8 @@ const handleRequest = async (req: Request): Promise<Response> => {
   // POST /login
   if (req.method === "POST" && path === "/login") {
     const form = await req.formData();
-    const user = (form.get("username") ?? "").toString();
-    const pass = (form.get("password") ?? "").toString();
+    const user = (form.get("user") ?? "").toString();
+    const pass = (form.get("pass") ?? "").toString();
     const envUser = Deno.env.get("ADMIN_USER") ?? "";
     const envPass = Deno.env.get("ADMIN_PASS") ?? "";
     if (safeEq(user, envUser) && safeEq(pass, envPass)) {
