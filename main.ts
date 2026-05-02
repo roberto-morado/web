@@ -1,1019 +1,1099 @@
-/**
- * Two Witness Project — Web Services
- * Served at: web.twowitnessproject.org
- *
- * Scheme  : Neutral (#F8F1E9 bg · #3F2E1E text · #8D6F47 accent)
- * Stack   : Deno HTTP server · plain HTML/CSS · single-file SSR
- * Patterns: Section-builder composition, Single-responsibility handlers
- */
-
-// =============================================================================
-// Configuration
-// =============================================================================
-
-const SERVER_CONFIG = {
-  port: 8000,
-  hostname: "0.0.0.0",
-} as const;
-
-const SITE = {
-  name: "Two Witness Project",
-  tagline: "Web Services",
-  description:
-    "Professional web design and development for businesses that take their presence seriously.",
-  url: "web.twowitnessproject.org",
-  ministryUrl: "https://twowitnessproject.org",
-  email: "web@twowitnessproject.org",
-} as const;
-
-// Neutral scheme — warm off-white, deep brown, earthy accent
-const PALETTE = {
-  bg: "#F8F1E9",
-  text: "#3F2E1E",
-  accent: "#8D6F47",
-  accentDark: "#7A5F3A",
-  placeholder: "#EDE0D4",
-  white: "#FFFFFF",
-  muted: "#7A6555",
-  border: "#D4C4B4",
-} as const;
-
-// =============================================================================
-// Styles — single source of truth for the Neutral scheme
-// =============================================================================
-
-const buildStyles = (): string => `
-  /* ---- Reset ---- */
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-  /* ---- Design tokens ---- */
-  :root {
-    --bg:           ${PALETTE.bg};
-    --text:         ${PALETTE.text};
-    --accent:       ${PALETTE.accent};
-    --accent-dark:  ${PALETTE.accentDark};
-    --placeholder:  ${PALETTE.placeholder};
-    --white:        ${PALETTE.white};
-    --muted:        ${PALETTE.muted};
-    --border:       ${PALETTE.border};
-    --font:         system-ui, -apple-system, Arial, sans-serif;
-    --navbar-h:     80px;
-    --max-w:        1200px;
-    --radius:       6px;
-    --section-pad:  88px;
-  }
-
-  /* ---- Base ---- */
-  html { scroll-behavior: smooth; }
-  body {
-    font-family: var(--font);
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.6;
-  }
-
-  /* ---- Layout ---- */
-  .container {
-    max-width: var(--max-w);
-    margin: 0 auto;
-    padding: 0 24px;
-  }
-  /* Navbar container must pass height down so navbar__inner can center with align-items */
-  .navbar .container { height: 100%; }
-
-  /* ---- Buttons ---- */
-  .btn {
-    display: inline-block;
-    padding: 12px 26px;
-    border-radius: var(--radius);
-    font-weight: 600;
-    font-size: 0.95rem;
-    cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-    text-decoration: none;
-    border: 2px solid transparent;
-    line-height: 1;
-  }
-  .btn:hover {
-    transform: scale(1.03);
-    box-shadow: 0 6px 20px rgba(141, 111, 71, 0.28);
-  }
-  .btn--primary {
-    background: var(--accent);
-    color: var(--white);
-    border-color: var(--accent);
-  }
-  .btn--outline {
-    background: transparent;
-    color: var(--accent);
-    border-color: var(--accent);
-  }
-  .btn--outline:hover {
-    background: var(--accent);
-    color: var(--white);
-  }
-
-  /* ---- Navbar ---- */
-  .navbar {
-    height: var(--navbar-h);
-    background: var(--bg);
-    border-bottom: 1px solid var(--border);
-    position: sticky;
-    top: 0;
-    z-index: 100;
-  }
-  .navbar__inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 100%;
-    gap: 24px;
-  }
-  .navbar__logo {
-    font-weight: 800;
-    font-size: 1rem;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    color: var(--text);
-    text-decoration: none;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .navbar__logo span { color: var(--accent); }
-  .navbar__nav {
-    display: flex;
-    gap: 32px;
-    list-style: none;
-  }
-  .navbar__nav a {
-    text-decoration: none;
-    color: var(--text);
-    font-size: 0.9rem;
-    font-weight: 500;
-    transition: color 0.2s;
-  }
-  .navbar__nav a:hover { color: var(--accent); }
-  .navbar__toggle {
-    display: none;
-    flex-direction: column;
-    gap: 5px;
-    cursor: pointer;
-    background: none;
-    border: none;
-    padding: 4px;
-  }
-  .navbar__toggle span {
-    display: block;
-    width: 24px;
-    height: 2px;
-    background: var(--text);
-    border-radius: 2px;
-    transition: opacity 0.2s;
-  }
-
-  /* ---- Hero ---- */
-  .hero { padding: 100px 0 80px; }
-  .hero__inner {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 64px;
-    align-items: center;
-  }
-  .hero__headline {
-    font-size: clamp(2.8rem, 5vw, 3.75rem);
-    font-weight: 800;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-    margin-bottom: 20px;
-  }
-  .hero__subtext {
-    font-size: 1.1rem;
-    color: var(--muted);
-    margin-bottom: 36px;
-    max-width: 480px;
-    line-height: 1.75;
-  }
-  .hero__actions { display: flex; gap: 14px; flex-wrap: wrap; }
-  .hero__image {
-    aspect-ratio: 4 / 5;
-    background: var(--placeholder);
-    border-radius: calc(var(--radius) * 1.5);
-    border: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 40px 36px;
-    text-align: center;
-    gap: 0;
-  }
-  .hero__quote-mark {
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 5rem;
-    line-height: 0.8;
-    color: var(--accent);
-    opacity: 0.2;
-    margin-bottom: 20px;
-    user-select: none;
-  }
-  .hero__quote-text {
-    font-size: 1rem;
-    font-style: italic;
-    line-height: 1.8;
-    color: var(--text);
-    margin-bottom: 24px;
-  }
-  .hero__quote-rule {
-    width: 32px;
-    height: 2px;
-    background: var(--accent);
-    opacity: 0.4;
-    margin: 0 auto 16px;
-  }
-  .hero__quote-ref {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--accent);
-  }
-
-  /* ---- Section base ---- */
-  .section { padding: var(--section-pad) 0; }
-  .section--alt { background: var(--placeholder); }
-  .section__eyebrow {
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--accent);
-    margin-bottom: 12px;
-  }
-  .section__title {
-    font-size: clamp(1.8rem, 3vw, 2.25rem);
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    margin-bottom: 16px;
-  }
-  .section__body {
-    font-size: 1.05rem;
-    color: var(--muted);
-    max-width: 640px;
-    line-height: 1.75;
-  }
-  .section__body + .section__body { margin-top: 16px; }
-
-  /* ---- Service cards ---- */
-  .cards {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 32px;
-    margin-top: 52px;
-  }
-  .card {
-    background: var(--white);
-    border-radius: calc(var(--radius) * 1.5);
-    padding: 44px;
-    border: 1px solid var(--border);
-  }
-  .card__eyebrow {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--accent);
-    margin-bottom: 8px;
-  }
-  .card__title {
-    font-size: 1.5rem;
-    font-weight: 800;
-    margin-bottom: 6px;
-  }
-  .card__subtitle {
-    font-size: 0.9rem;
-    color: var(--muted);
-    margin-bottom: 28px;
-    line-height: 1.6;
-  }
-  .card__table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-  .card__table td {
-    padding: 11px 0;
-    border-bottom: 1px solid var(--placeholder);
-    font-size: 0.9rem;
-    vertical-align: top;
-  }
-  .card__table td:first-child { color: var(--muted); width: 44%; }
-  .card__table tr:last-child td { border-bottom: none; }
-  .card__note {
-    font-size: 0.9rem;
-    color: var(--muted);
-    line-height: 1.7;
-    border-top: 1px solid var(--placeholder);
-    padding-top: 20px;
-  }
-
-  /* ---- Cancellation notice ---- */
-  .cancellation {
-    margin-top: 16px;
-    padding: 16px 20px;
-    background: var(--placeholder);
-    border-radius: var(--radius);
-    font-size: 0.88rem;
-    color: var(--muted);
-    line-height: 1.65;
-  }
-  .cancellation strong { color: var(--text); }
-
-  /* ---- Process steps ---- */
-  .steps {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 32px;
-    margin-top: 52px;
-  }
-  .step__num {
-    font-size: 2.5rem;
-    font-weight: 800;
-    color: var(--accent);
-    opacity: 0.3;
-    line-height: 1;
-    margin-bottom: 14px;
-  }
-  .step__title { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
-  .step__body { font-size: 0.9rem; color: var(--muted); line-height: 1.65; }
-
-  /* ---- Pricing callout ---- */
-  .pricing-callout {
-    background: var(--white);
-    border: 1px solid var(--border);
-    border-radius: calc(var(--radius) * 1.5);
-    padding: 48px;
-    margin-top: 52px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 48px;
-  }
-  .pricing-callout__main { flex: 1; }
-  .pricing-callout__headline {
-    font-size: 2rem;
-    font-weight: 800;
-    margin: 8px 0 12px;
-    letter-spacing: -0.01em;
-  }
-  .pricing-callout__note { font-size: 0.9rem; color: var(--muted); line-height: 1.7; }
-
-  /* ---- Ownership table ---- */
-  .ownership-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 52px;
-    font-size: 0.95rem;
-  }
-  .ownership-table th,
-  .ownership-table td {
-    padding: 16px 24px;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
-  }
-  .ownership-table th {
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--accent);
-    background: var(--placeholder);
-  }
-  .ownership-table td:first-child { font-weight: 600; }
-  .ownership-table tr:last-child td { border-bottom: none; }
-
-  /* ---- Proactive offers ---- */
-  .proactive-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 64px;
-    align-items: start;
-    margin-top: 52px;
-  }
-  .proactive-list { list-style: none; display: flex; flex-direction: column; gap: 16px; }
-  .proactive-list li {
-    display: flex;
-    gap: 14px;
-    font-size: 0.95rem;
-    color: var(--muted);
-    line-height: 1.65;
-  }
-  .proactive-list li::before {
-    content: "→";
-    color: var(--accent);
-    font-weight: 700;
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
-
-  /* ---- What We Ask ---- */
-  .asks { display: flex; flex-direction: column; gap: 0; margin-top: 52px; }
-  .ask {
-    display: flex;
-    gap: 24px;
-    padding: 28px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .ask:first-child { border-top: 1px solid var(--border); }
-  .ask__icon {
-    width: 40px;
-    height: 40px;
-    background: var(--placeholder);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.9rem;
-    flex-shrink: 0;
-    color: var(--accent);
-    font-weight: 700;
-  }
-  .ask__title { font-weight: 700; margin-bottom: 4px; }
-  .ask__body { font-size: 0.95rem; color: var(--muted); line-height: 1.65; }
-
-  /* ---- Contact ---- */
-  .contact-card {
-    background: var(--white);
-    border: 1px solid var(--border);
-    border-radius: calc(var(--radius) * 1.5);
-    padding: 72px 64px;
-    text-align: center;
-    max-width: 680px;
-    margin: 0 auto;
-  }
-  .contact-card .section__eyebrow { display: block; }
-  .contact-card__title {
-    font-size: clamp(2rem, 4vw, 2.75rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    margin-bottom: 16px;
-  }
-  .contact-card__body {
-    font-size: 1.05rem;
-    color: var(--muted);
-    line-height: 1.75;
-    margin-bottom: 40px;
-    max-width: 480px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-  .contact-card__email {
-    display: inline-block;
-    font-size: clamp(1.1rem, 2.5vw, 1.35rem);
-    font-weight: 700;
-    color: var(--accent);
-    text-decoration: none;
-    border-bottom: 2px solid var(--border);
-    padding-bottom: 4px;
-    transition: color 0.2s, border-color 0.2s;
-  }
-  .contact-card__email:hover {
-    color: var(--accent-dark);
-    border-color: var(--accent);
-  }
-
-  @media (max-width: 520px) {
-    .contact-card { padding: 40px 24px; }
-  }
-
-  /* ---- Footer ---- */
-  .footer {
-    background: var(--text);
-    color: var(--bg);
-    padding: 56px 0;
-  }
-  .footer__inner {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 32px;
-  }
-  .footer__logo {
-    font-weight: 800;
-    font-size: 0.95rem;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    margin-bottom: 6px;
-  }
-  .footer__logo span { color: ${PALETTE.accentDark}; }
-  .footer__tagline { font-size: 0.85rem; opacity: 0.5; }
-  .footer__right { text-align: right; }
-  .footer__links { display: flex; gap: 24px; justify-content: flex-end; margin-bottom: 10px; }
-  .footer__links a {
-    text-decoration: none;
-    color: var(--bg);
-    font-size: 0.85rem;
-    opacity: 0.6;
-    transition: opacity 0.2s;
-  }
-  .footer__links a:hover { opacity: 1; }
-  .footer__copy { font-size: 0.78rem; opacity: 0.4; }
-
-  /* ---- Responsive: tablet ---- */
-  @media (max-width: 900px) {
-    .steps { grid-template-columns: 1fr 1fr; }
-    .proactive-grid { grid-template-columns: 1fr; gap: 32px; }
-  }
-
-  /* ---- Responsive: mobile ---- */
-  @media (max-width: 768px) {
-    :root { --section-pad: 60px; }
-
-    /* Mobile nav drawer */
-    .navbar__nav {
-      display: none;
-      position: absolute;
-      top: var(--navbar-h);
-      left: 0; right: 0;
-      background: var(--bg);
-      flex-direction: column;
-      padding: 20px 24px;
-      gap: 16px;
-      border-bottom: 1px solid var(--border);
-      box-shadow: 0 8px 24px rgba(63, 46, 30, 0.08);
-    }
-    .navbar__nav.is-open { display: flex; }
-    .navbar__toggle { display: flex; }
-    .navbar__cta { display: none; }
-
-    .hero { padding: 64px 0 52px; }
-    .hero__inner { grid-template-columns: 1fr; gap: 40px; }
-    .hero__image { aspect-ratio: 4 / 3; order: -1; }
-
-    .cards { grid-template-columns: 1fr; }
-    .pricing-callout { flex-direction: column; gap: 28px; }
-
-    .footer__inner { flex-direction: column; align-items: flex-start; gap: 28px; }
-    .footer__right { text-align: left; }
-    .footer__links { justify-content: flex-start; }
-  }
-
-  /* ---- Responsive: small mobile ---- */
-  @media (max-width: 520px) {
-    .steps { grid-template-columns: 1fr; }
-    .ownership-table th,
-    .ownership-table td { padding: 12px 14px; font-size: 0.88rem; }
-    .card { padding: 28px; }
-    .pricing-callout { padding: 32px; }
-  }
-`;
-
-// =============================================================================
-// Section builders — each function owns exactly one section of the page
-// =============================================================================
-
-const buildNavbar = (): string => `
-  <nav class="navbar" role="navigation" aria-label="Main navigation">
-    <div class="container">
-      <div class="navbar__inner">
-
-        <a href="#top" class="navbar__logo">
-          Two Witness <span>Web</span>
-        </a>
-
-        <button
-          class="navbar__toggle"
-          aria-label="Toggle navigation"
-          aria-expanded="false"
-          onclick="
-            const nav = document.querySelector('.navbar__nav');
-            const open = nav.classList.toggle('is-open');
-            this.setAttribute('aria-expanded', open);
-          "
-        >
-          <span></span><span></span><span></span>
-        </button>
-
-        <ul class="navbar__nav" role="list">
-          <li><a href="#top">Home</a></li>
-          <li><a href="#services">Services</a></li>
-          <li><a href="#pricing">Pricing</a></li>
-          <li><a href="#guidelines">Guidelines</a></li>
-          <li><a href="#contact">Contact</a></li>
-        </ul>
-
-        <a href="#contact" class="btn btn--primary navbar__cta">Get Started</a>
-
-      </div>
-    </div>
-  </nav>
-`;
-
-const buildHero = (): string => `
-  <section class="hero" id="top" aria-label="Introduction">
-    <div class="container">
-      <div class="hero__inner">
-
-        <div class="hero__content">
-          <h1 class="hero__headline">
-            Websites built to<br>work for your business.
-          </h1>
-          <p class="hero__subtext">
-            We design and develop professional websites for businesses that take
-            their presence seriously — with fair pricing, full transparency, and
-            work we stand behind completely.
-          </p>
-          <div class="hero__actions">
-            <a href="#services" class="btn btn--primary">View Services</a>
-            <a href="#guidelines" class="btn btn--outline">Our Guidelines</a>
-          </div>
-        </div>
-
-        <div class="hero__image">
-          <div class="hero__quote-mark" aria-hidden="true">&ldquo;</div>
-          <p class="hero__quote-text">
-            Whatever you do, do your work heartily,
-            as for the Lord rather than for men.
-          </p>
-          <div class="hero__quote-rule" aria-hidden="true"></div>
-          <p class="hero__quote-ref">Colossians 3:23</p>
-        </div>
-
-      </div>
-    </div>
-  </section>
-`;
-
-const buildCommitment = (): string => `
-  <section class="section section--alt" id="commitment" aria-labelledby="commitment-title">
-    <div class="container">
-      <p class="section__eyebrow">Our Standard</p>
-      <h2 class="section__title" id="commitment-title">One standard. Excellence.</h2>
-      <p class="section__body">
-        Every website we build is treated as if the client's business depends on it —
-        because it does. We do not cut corners, we do not deliver work we are not proud of,
-        and we do not move forward until we fully understand what you need.
-      </p>
-      <p class="section__body">
-        Our pricing is not driven by profit margins. We charge what we need, and we are
-        confident enough in our work to invite you to seek competing quotes from any local
-        web agency. We will match them.
-      </p>
-    </div>
-  </section>
-`;
-
-const buildServices = (): string => `
-  <section class="section" id="services" aria-labelledby="services-title">
-    <div class="container">
-      <p class="section__eyebrow">Service Models</p>
-      <h2 class="section__title" id="services-title">Two ways to work with us.</h2>
-      <p class="section__body">
-        Choose the model that fits your situation. Both begin with a clear scope,
-        and both include our full attention and commitment.
-      </p>
-
-      <div class="cards">
-
-        <div class="card">
-          <p class="card__eyebrow">Model A</p>
-          <h3 class="card__title">Subscription</h3>
-          <p class="card__subtitle">
-            Best for businesses that want a hands-off, fully managed web presence.
-          </p>
-          <table class="card__table" aria-label="Subscription model details">
-            <tbody>
-              <tr><td>Website build</td><td>Included at no additional cost</td></tr>
-              <tr><td>Hosting</td><td>Provided and managed by us</td></tr>
-              <tr><td>Maintenance</td><td>Included — any well-defined task</td></tr>
-              <tr><td>Monthly fee</td><td>Covers hosting and all ongoing maintenance</td></tr>
-            </tbody>
-          </table>
-          <p class="card__note">
-            You describe the problem, we provide the solution. Whether it's updating content,
-            fixing issues, adding a new page, or adjusting functionality — if the request is
-            clearly defined, it is covered under your subscription.
-          </p>
-          <div class="cancellation">
-            <strong>If you cancel:</strong> you receive all files immediately. Your site stays
-            live for 30 days. Return within that window and service resumes without interruption.
-          </div>
-        </div>
-
-        <div class="card">
-          <p class="card__eyebrow">Model B</p>
-          <h3 class="card__title">One-Time Delivery</h3>
-          <p class="card__subtitle">
-            Best for businesses that prefer to own and manage their hosting independently.
-          </p>
-          <table class="card__table" aria-label="One-time delivery model details">
-            <tbody>
-              <tr><td>Website build</td><td>Quoted per project</td></tr>
-              <tr><td>Deployment setup</td><td>Included — we get your site live</td></tr>
-              <tr><td>File delivery</td><td>All files delivered upon completion</td></tr>
-              <tr><td>Maintenance</td><td>Not included — quoted separately</td></tr>
-            </tbody>
-          </table>
-          <p class="card__note">
-            We define the scope together before anything is built. Once complete and delivered,
-            you own it entirely. Future updates, changes, or fixes are available on request
-            and priced accordingly.
-          </p>
-        </div>
-
-      </div>
-    </div>
-  </section>
-`;
-
-const buildProcess = (): string => `
-  <section class="section section--alt" id="process" aria-labelledby="process-title">
-    <div class="container">
-      <p class="section__eyebrow">How We Work</p>
-      <h2 class="section__title" id="process-title">Nothing gets built without a clear scope.</h2>
-      <p class="section__body">
-        Regardless of which model you choose, every project follows the same four-step process.
-        Clarity upfront is what makes everything else work.
-      </p>
-
-      <div class="steps" role="list">
-
-        <div class="step" role="listitem">
-          <div class="step__num">01</div>
-          <h3 class="step__title">We listen</h3>
-          <p class="step__body">
-            You describe your business, your goals, and what you need your website to do.
-          </p>
-        </div>
-
-        <div class="step" role="listitem">
-          <div class="step__num">02</div>
-          <h3 class="step__title">We ask</h3>
-          <p class="step__body">
-            We ask questions until we fully understand the problem. No assumptions, no guesswork.
-          </p>
-        </div>
-
-        <div class="step" role="listitem">
-          <div class="step__num">03</div>
-          <h3 class="step__title">We plan</h3>
-          <p class="step__body">
-            We present a clear, detailed plan of what will be built — with full transparency
-            on scope, timeline, and cost.
-          </p>
-        </div>
-
-        <div class="step" role="listitem">
-          <div class="step__num">04</div>
-          <h3 class="step__title">You approve</h3>
-          <p class="step__body">
-            Work begins only after you have reviewed and approved the plan. No surprises.
-            Ever.
-          </p>
-        </div>
-
-      </div>
-    </div>
-  </section>
-`;
-
-const buildPricing = (): string => `
-  <section class="section" id="pricing" aria-labelledby="pricing-title">
-    <div class="container">
-      <p class="section__eyebrow">Pricing</p>
-      <h2 class="section__title" id="pricing-title">Fair pricing. No markup. No hidden fees.</h2>
-      <p class="section__body">
-        We charge based on what the work requires — not on what we think we can get away with.
-        All pricing is discussed and agreed upon before any work begins.
-      </p>
-
-      <div class="pricing-callout">
-        <div class="pricing-callout__main">
-          <p class="section__eyebrow">Price Match Guarantee</p>
-          <p class="pricing-callout__headline">We will match any local quote.</p>
-          <p class="pricing-callout__note">
-            If you receive a quote from a local, for-profit web agency for comparable work
-            of comparable quality, bring it to us and we will match it. We are confident
-            enough in what we deliver to stand behind that promise.
-          </p>
-        </div>
-        <a href="#contact" class="btn btn--primary">Get a Quote</a>
-      </div>
-    </div>
-  </section>
-`;
-
-const buildOwnership = (): string => `
-  <section class="section section--alt" id="guidelines" aria-labelledby="ownership-title">
-    <div class="container">
-      <p class="section__eyebrow">Ownership</p>
-      <h2 class="section__title" id="ownership-title">Your files are always yours.</h2>
-      <p class="section__body">
-        Regardless of which model you choose, the work we build for you belongs to you.
-        Here is exactly how ownership works under each model.
-      </p>
-
-      <table class="ownership-table" aria-label="Ownership comparison by service model">
-        <thead>
-          <tr>
-            <th scope="col"></th>
-            <th scope="col">Subscription (Model A)</th>
-            <th scope="col">One-Time Delivery (Model B)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Website files</td>
-            <td>Delivered upon cancellation</td>
-            <td>Delivered upon completion</td>
-          </tr>
-          <tr>
-            <td>Hosting</td>
-            <td>Managed by us</td>
-            <td>Your responsibility</td>
-          </tr>
-          <tr>
-            <td>Ongoing maintenance</td>
-            <td>Included</td>
-            <td>Available at additional cost</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-`;
-
-const buildProactiveOffers = (): string => `
-  <section class="section" aria-labelledby="proactive-title">
-    <div class="container">
-      <div class="proactive-grid">
-
-        <div>
-          <p class="section__eyebrow">Proactive Offers</p>
-          <h2 class="section__title" id="proactive-title">
-            Sometimes we build first, then ask.
-          </h2>
-          <p class="section__body">
-            Occasionally we build websites on our own initiative for businesses we believe
-            could benefit from a better web presence. This is simply our way of showing
-            you what is possible — with no strings attached.
-          </p>
-        </div>
-
-        <ul class="proactive-list" aria-label="How proactive offers work">
-          <li>The website was built by us, at our own expense and time</li>
-          <li>You are under no obligation to accept</li>
-          <li>If you accept, we proceed under whichever service model you choose</li>
-          <li>
-            If you decline, no exchange takes place — the site remains ours and will
-            not be published on your behalf
-          </li>
-        </ul>
-
-      </div>
-    </div>
-  </section>
-`;
-
-const buildWhatWeAsk = (): string => `
-  <section class="section section--alt" id="working-together" aria-labelledby="ask-title">
-    <div class="container">
-      <p class="section__eyebrow">Working Together</p>
-      <h2 class="section__title" id="ask-title">What we ask of you.</h2>
-      <p class="section__body">
-        A great website is built together. Here is what makes the process work on your end.
-      </p>
-
-      <div class="asks" role="list">
-
-        <div class="ask" role="listitem">
-          <div class="ask__icon" aria-hidden="true">01</div>
-          <div>
-            <p class="ask__title">Be clear.</p>
-            <p class="ask__body">
-              The better you describe your needs, the better we can serve you.
-              Detail is never too much.
-            </p>
-          </div>
-        </div>
-
-        <div class="ask" role="listitem">
-          <div class="ask__icon" aria-hidden="true">02</div>
-          <div>
-            <p class="ask__title">Be available.</p>
-            <p class="ask__body">
-              We will need your input, content, and feedback at key points in the process.
-              Delays on your end become delays on ours.
-            </p>
-          </div>
-        </div>
-
-        <div class="ask" role="listitem">
-          <div class="ask__icon" aria-hidden="true">03</div>
-          <div>
-            <p class="ask__title">Be honest.</p>
-            <p class="ask__body">
-              If something is not right, tell us. We would far rather fix it than
-              leave you unsatisfied with the result.
-            </p>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </section>
-`;
-
-const buildContact = (): string => `
-  <section class="section" id="contact" aria-labelledby="contact-title">
-    <div class="container">
-      <div class="contact-card">
-        <p class="section__eyebrow">Get in Touch</p>
-        <h2 class="contact-card__title" id="contact-title">
-          Ready to get started?
-        </h2>
-        <p class="contact-card__body">
-          Whether you have a project in mind, want a custom quote, or simply have
-          questions — reach out. We read every message and respond personally.
-        </p>
-        <a href="mailto:${SITE.email}" class="contact-card__email">
-          ${SITE.email}
-        </a>
-      </div>
-    </div>
-  </section>
-`;
-
-const buildFooter = (year: number): string => `
-  <footer class="footer" role="contentinfo">
-    <div class="container">
-      <div class="footer__inner">
-
-        <div>
-          <p class="footer__logo">Two Witness <span>Web</span></p>
-          <p class="footer__tagline">All profits go towards the Two Witness Project ministry.</p>
-        </div>
-
-        <div class="footer__right">
-          <nav class="footer__links" aria-label="Footer navigation">
-            <a href="#services">Services</a>
-            <a href="#pricing">Pricing</a>
-            <a href="#guidelines">Guidelines</a>
-            <a href="#contact">Contact</a>
-            <a href="${SITE.ministryUrl}" target="_blank" rel="noopener noreferrer">Ministry</a>
-          </nav>
-          <p class="footer__copy">© ${year} Two Witness Project. All rights reserved.</p>
-        </div>
-
-      </div>
-    </div>
-  </footer>
-`;
-
-// =============================================================================
-// Page assembly — composes all sections into a complete HTML document
-// =============================================================================
-
-const buildPage = (): string => {
-  const currentYear = new Date().getFullYear();
-
-  return `<!DOCTYPE html>
+const BUSINESS = {
+  name: "Hotel Norwood",
+  tagline: "Where the mountains welcome you home.",
+  phone: "(970) 327-0312",
+  phoneHref: "tel:+19703270312",
+  email: "manager@hotel-norwood.com",
+  address: "1550 Grand Avenue",
+  cityState: "Norwood, CO 81423",
+  mapsUrl: "https://maps.google.com/maps?q=1550+Grand+Avenue+Norwood+CO+81423",
+  region: "San Juan Mountains, Colorado",
+  near: "35 miles from Telluride",
+};
+
+const ROOMS = [
+  {
+    name: "Standard Room",
+    price: "$109",
+    desc: "Comfortable mountain-view room with queen bed, private bath, and all the essentials for a restful night.",
+    img: "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800&q=80",
+    features: ["Queen Bed", "Mountain View", "Private Bath", "Free WiFi"],
+  },
+  {
+    name: "Deluxe King",
+    price: "$139",
+    desc: "Spacious room with a king bed, sitting area, and sweeping panoramic views of the San Juan Mountains.",
+    img: "https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=800&q=80",
+    features: ["King Bed", "Panoramic View", "Sitting Area", "Smart TV"],
+  },
+  {
+    name: "Two-Room Suite",
+    price: "$189",
+    desc: "Our finest accommodation — a full suite with a separate living room, perfect for families or extended stays.",
+    img: "https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800&q=80",
+    features: ["King Bed", "Living Room", "Mini Kitchen", "Premium Linens"],
+  },
+];
+
+const GALLERY = [
+  "https://images.unsplash.com/photo-1501854140801-50d01698950b?w=900&q=80",
+  "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=900&q=80",
+  "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=900&q=80",
+  "https://images.unsplash.com/photo-1418985991508-e47386d96a71?w=900&q=80",
+  "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=900&q=80",
+  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=900&q=80",
+];
+
+const NATURE = [
+  "https://images.unsplash.com/photo-1508739773434-c26b3d09e071?w=800&q=80",
+  "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?w=800&q=80",
+  "https://images.unsplash.com/photo-1518495973542-4542c06a5843?w=800&q=80",
+  "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=800&q=80",
+];
+
+const ATTRACTIONS = [
+  {
+    name: "Telluride Ski Resort",
+    dist: "35 miles",
+    desc: "World-class skiing and snowboarding in one of Colorado's most iconic mountain towns.",
+    icon: "⛷",
+  },
+  {
+    name: "Uncompahgre National Forest",
+    dist: "2 miles",
+    desc: "Millions of acres of wilderness with trails, fishing, and wildlife watching at your doorstep.",
+    icon: "🌲",
+  },
+  {
+    name: "Ridgway State Park",
+    dist: "25 miles",
+    desc: "Pristine reservoir surrounded by peaks — swimming, kayaking, and camping all season.",
+    icon: "🏔",
+  },
+  {
+    name: "San Juan Skyway",
+    dist: "On route",
+    desc: "Colorado's most stunning scenic byway loops through Norwood — a 236-mile mountain drive.",
+    icon: "🛣",
+  },
+];
+
+const AMENITIES = [
+  { icon: "🏔", label: "Mountain Views" },
+  { icon: "📶", label: "Free WiFi" },
+  { icon: "🚗", label: "Free Parking" },
+  { icon: "☕", label: "Continental Breakfast" },
+  { icon: "🐾", label: "Pet Friendly" },
+  { icon: "🧺", label: "Guest Laundry" },
+  { icon: "🛏", label: "Daily Housekeeping" },
+  { icon: "🔑", label: "24-Hour Front Desk" },
+];
+
+const buildPage = (): string => `<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${SITE.name} — ${SITE.tagline}</title>
-  <meta name="description" content="${SITE.description}" />
-  <style>${buildStyles()}</style>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>${BUSINESS.name} — ${BUSINESS.cityState}</title>
+  <meta name="description" content="${BUSINESS.tagline} ${BUSINESS.name} is located at ${BUSINESS.address}, ${BUSINESS.cityState}. Call ${BUSINESS.phone}."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --cream:      #FAF8F4;
+      --dark:       #1C1F1A;
+      --gold:       #9B7B2E;
+      --gold-light: #C4A45A;
+      --pine:       #3A5440;
+      --stone:      #7A7060;
+      --mist:       #EDE9E1;
+      --font-display: 'Cormorant Garamond', Georgia, serif;
+      --font-body:    'Jost', system-ui, sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--cream);
+      color: var(--dark);
+      font-family: var(--font-body);
+      font-weight: 300;
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+
+    /* NAV */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.5rem 3rem;
+      transition: background 0.4s, padding 0.4s, box-shadow 0.4s;
+    }
+    nav.scrolled {
+      background: rgba(28,31,26,0.97);
+      padding: 1rem 3rem;
+      box-shadow: 0 2px 20px rgba(0,0,0,0.25);
+    }
+    .nav-logo {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 400;
+      color: #fff;
+      letter-spacing: 0.06em;
+      text-decoration: none;
+      z-index: 101;
+    }
+    .nav-logo span { color: var(--gold-light); font-style: italic; }
+    .nav-links {
+      display: flex;
+      gap: 2rem;
+      list-style: none;
+    }
+    .nav-links a {
+      color: rgba(255,255,255,0.82);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 400;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--gold-light); }
+    .nav-book {
+      background: var(--gold);
+      color: #fff !important;
+      padding: 0.45rem 1.2rem;
+      border-radius: 2px;
+      transition: background 0.2s !important;
+    }
+    .nav-book:hover { background: var(--gold-light) !important; color: var(--dark) !important; }
+    .nav-hamburger {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      cursor: pointer;
+      padding: 4px;
+      z-index: 101;
+    }
+    .nav-hamburger span {
+      display: block;
+      width: 24px;
+      height: 2px;
+      background: #fff;
+      transition: transform 0.3s, opacity 0.3s;
+    }
+    @media (max-width: 768px) {
+      nav { padding: 1.2rem 1.5rem; }
+      nav.scrolled { padding: 0.9rem 1.5rem; }
+      .nav-hamburger { display: flex; }
+      .nav-links {
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        background: rgba(28,31,26,0.98);
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2rem;
+        height: 100vh;
+        transform: translateY(-100%);
+        transition: transform 0.35s ease;
+      }
+      .nav-links.open { transform: translateY(0); }
+      .nav-links a { font-size: 1.1rem; }
+    }
+
+    /* HERO */
+    .hero {
+      height: 100vh;
+      min-height: 600px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      overflow: hidden;
+    }
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      background-image: url('https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1800&q=85');
+      background-size: cover;
+      background-position: center 40%;
+      background-attachment: fixed;
+      transform: scale(1.05);
+      transition: transform 8s ease-out;
+    }
+    .hero-bg.loaded { transform: scale(1); }
+    .hero-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(20,23,18,0.45) 0%,
+        rgba(20,23,18,0.3) 50%,
+        rgba(20,23,18,0.72) 100%
+      );
+    }
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      max-width: 780px;
+      padding: 0 2rem;
+    }
+    .hero-eyebrow {
+      color: var(--gold-light);
+      font-size: 0.72rem;
+      font-weight: 400;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      margin-bottom: 1.2rem;
+      opacity: 0;
+      animation: fadeUp 0.9s 0.3s ease forwards;
+    }
+    .hero h1 {
+      font-family: var(--font-display);
+      font-size: clamp(3rem, 8vw, 6rem);
+      font-weight: 300;
+      color: #fff;
+      line-height: 1.08;
+      letter-spacing: 0.02em;
+      margin-bottom: 1.4rem;
+      opacity: 0;
+      animation: fadeUp 0.9s 0.55s ease forwards;
+    }
+    .hero h1 em { font-style: italic; color: var(--gold-light); }
+    .hero-tagline {
+      color: rgba(255,255,255,0.78);
+      font-size: 1.05rem;
+      font-weight: 300;
+      letter-spacing: 0.04em;
+      margin-bottom: 2.8rem;
+      opacity: 0;
+      animation: fadeUp 0.9s 0.75s ease forwards;
+    }
+    .hero-ctas {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      opacity: 0;
+      animation: fadeUp 0.9s 0.95s ease forwards;
+    }
+    .btn-primary {
+      background: var(--gold);
+      color: #fff;
+      padding: 0.85rem 2.2rem;
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      border-radius: 2px;
+      transition: background 0.2s, transform 0.2s;
+    }
+    .btn-primary:hover { background: var(--gold-light); transform: translateY(-2px); }
+    .btn-ghost {
+      border: 1px solid rgba(255,255,255,0.55);
+      color: rgba(255,255,255,0.9);
+      padding: 0.85rem 2.2rem;
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      border-radius: 2px;
+      transition: border-color 0.2s, color 0.2s, transform 0.2s;
+    }
+    .btn-ghost:hover { border-color: var(--gold-light); color: var(--gold-light); transform: translateY(-2px); }
+    .hero-scroll {
+      position: absolute;
+      bottom: 2.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      color: rgba(255,255,255,0.55);
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      animation: pulse 2.5s infinite;
+    }
+    .hero-scroll-line {
+      width: 1px;
+      height: 40px;
+      background: linear-gradient(to bottom, transparent, rgba(255,255,255,0.5));
+    }
+    @media (max-width: 768px) {
+      .hero-bg { background-attachment: scroll; }
+    }
+
+    /* INTRO STRIP */
+    .intro-strip {
+      background: var(--dark);
+      color: rgba(255,255,255,0.75);
+      text-align: center;
+      padding: 3rem 2rem;
+    }
+    .intro-strip p {
+      font-family: var(--font-display);
+      font-size: clamp(1.1rem, 2.5vw, 1.45rem);
+      font-weight: 300;
+      font-style: italic;
+      letter-spacing: 0.03em;
+      max-width: 720px;
+      margin: 0 auto;
+      line-height: 1.55;
+    }
+    .intro-strip strong { color: var(--gold-light); font-weight: 400; font-style: normal; }
+
+    /* ABOUT */
+    .about {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 560px;
+    }
+    .about-img {
+      background-image: url('https://images.unsplash.com/photo-1586611292717-f828b167408c?w=900&q=80');
+      background-size: cover;
+      background-position: center;
+    }
+    .about-content {
+      background: var(--pine);
+      color: #fff;
+      padding: 5rem 4rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .section-eyebrow {
+      color: var(--gold-light);
+      font-size: 0.68rem;
+      font-weight: 400;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+    .about-content h2 {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 300;
+      line-height: 1.15;
+      margin-bottom: 1.5rem;
+      letter-spacing: 0.01em;
+    }
+    .about-content p {
+      color: rgba(255,255,255,0.78);
+      font-size: 0.95rem;
+      line-height: 1.8;
+      margin-bottom: 1rem;
+    }
+    .about-stats {
+      display: flex;
+      gap: 2.5rem;
+      margin-top: 2rem;
+      padding-top: 2rem;
+      border-top: 1px solid rgba(255,255,255,0.15);
+    }
+    .about-stat-num {
+      font-family: var(--font-display);
+      font-size: 2.2rem;
+      font-weight: 300;
+      color: var(--gold-light);
+      line-height: 1;
+    }
+    .about-stat-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.55);
+      margin-top: 0.3rem;
+    }
+    @media (max-width: 900px) {
+      .about { grid-template-columns: 1fr; }
+      .about-img { height: 320px; }
+      .about-content { padding: 3rem 2rem; }
+    }
+
+    /* ROOMS */
+    .rooms {
+      padding: 6rem 3rem;
+      background: var(--cream);
+    }
+    .section-header {
+      text-align: center;
+      margin-bottom: 3.5rem;
+    }
+    .section-header h2 {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      font-weight: 300;
+      letter-spacing: 0.02em;
+      margin-bottom: 0.8rem;
+    }
+    .section-header p {
+      color: var(--stone);
+      font-size: 0.95rem;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .rooms-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .room-card {
+      position: relative;
+      overflow: hidden;
+      background: var(--dark);
+    }
+    .room-card-img {
+      width: 100%;
+      height: 440px;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.6s ease, filter 0.6s ease;
+      filter: brightness(0.72);
+    }
+    .room-card:hover .room-card-img {
+      transform: scale(1.06);
+      filter: brightness(0.55);
+    }
+    .room-card-info {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      padding: 2rem 1.8rem;
+      background: linear-gradient(to top, rgba(20,23,18,0.92) 0%, transparent 100%);
+      color: #fff;
+    }
+    .room-card-name {
+      font-family: var(--font-display);
+      font-size: 1.55rem;
+      font-weight: 300;
+      margin-bottom: 0.2rem;
+    }
+    .room-card-price {
+      color: var(--gold-light);
+      font-size: 0.82rem;
+      letter-spacing: 0.1em;
+      margin-bottom: 0.8rem;
+    }
+    .room-card-features {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 0.8rem;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.35s, transform 0.35s;
+    }
+    .room-card:hover .room-card-features { opacity: 1; transform: none; }
+    .room-feature-tag {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: rgba(255,255,255,0.85);
+      padding: 0.2rem 0.7rem;
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border-radius: 2px;
+    }
+    .room-card-desc {
+      color: rgba(255,255,255,0.72);
+      font-size: 0.85rem;
+      line-height: 1.55;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.35s 0.05s, transform 0.35s 0.05s;
+    }
+    .room-card:hover .room-card-desc { opacity: 1; transform: none; }
+    @media (max-width: 900px) {
+      .rooms { padding: 4rem 1.5rem; }
+      .rooms-grid { grid-template-columns: 1fr; }
+      .room-card-img { height: 320px; }
+      .room-card-features, .room-card-desc { opacity: 1; transform: none; }
+    }
+
+    /* PARALLAX DIVIDER */
+    .parallax-divider {
+      height: 420px;
+      background-attachment: fixed;
+      background-size: cover;
+      background-position: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .parallax-divider::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(20,23,18,0.5);
+    }
+    .parallax-quote {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 0 2rem;
+    }
+    .parallax-quote p {
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 4vw, 2.8rem);
+      font-weight: 300;
+      font-style: italic;
+      color: #fff;
+      letter-spacing: 0.02em;
+      line-height: 1.3;
+      max-width: 700px;
+    }
+    .parallax-quote cite {
+      display: block;
+      color: var(--gold-light);
+      font-size: 0.72rem;
+      font-weight: 400;
+      font-style: normal;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      margin-top: 1.2rem;
+    }
+    @media (max-width: 768px) {
+      .parallax-divider { background-attachment: scroll; height: 300px; }
+    }
+
+    /* GALLERY */
+    .gallery {
+      padding: 6rem 0;
+      background: var(--dark);
+    }
+    .gallery .section-header { padding: 0 2rem; margin-bottom: 2.5rem; }
+    .gallery .section-header h2 { color: #fff; }
+    .gallery .section-header p { color: rgba(255,255,255,0.5); }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: 280px 280px;
+      gap: 3px;
+    }
+    .gallery-item {
+      overflow: hidden;
+      position: relative;
+    }
+    .gallery-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.55s ease, filter 0.55s ease;
+      filter: brightness(0.85) saturate(0.9);
+    }
+    .gallery-item:hover img { transform: scale(1.08); filter: brightness(1) saturate(1.05); }
+    .gallery-item:nth-child(1) { grid-column: span 2; }
+    .gallery-item:nth-child(4) { grid-column: span 2; }
+    @media (max-width: 900px) {
+      .gallery { padding: 4rem 0; }
+      .gallery-grid {
+        grid-template-columns: repeat(2, 1fr);
+        grid-template-rows: repeat(3, 220px);
+      }
+      .gallery-item:nth-child(1), .gallery-item:nth-child(4) { grid-column: span 1; }
+    }
+    @media (max-width: 540px) {
+      .gallery-grid { grid-template-columns: 1fr; grid-template-rows: auto; }
+      .gallery-item { height: 220px; }
+    }
+
+    /* NATURE STRIP */
+    .nature-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .nature-strip-item {
+      height: 260px;
+      overflow: hidden;
+    }
+    .nature-strip-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.6s ease;
+    }
+    .nature-strip-item:hover img { transform: scale(1.1); }
+    @media (max-width: 768px) {
+      .nature-strip { grid-template-columns: repeat(2, 1fr); }
+      .nature-strip-item { height: 180px; }
+    }
+
+    /* ATTRACTIONS */
+    .attractions {
+      padding: 6rem 3rem;
+      background: var(--mist);
+    }
+    .attractions-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .attraction-card {
+      background: var(--cream);
+      padding: 2.2rem 1.8rem;
+      border-radius: 2px;
+      border-bottom: 3px solid transparent;
+      transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+    }
+    .attraction-card:hover {
+      border-color: var(--gold);
+      transform: translateY(-4px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+    .attraction-icon { font-size: 2rem; margin-bottom: 1rem; }
+    .attraction-name {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 400;
+      margin-bottom: 0.2rem;
+    }
+    .attraction-dist {
+      color: var(--gold);
+      font-size: 0.72rem;
+      font-weight: 400;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 0.8rem;
+    }
+    .attraction-desc { color: var(--stone); font-size: 0.88rem; line-height: 1.65; }
+    @media (max-width: 900px) {
+      .attractions { padding: 4rem 1.5rem; }
+      .attractions-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 540px) {
+      .attractions-grid { grid-template-columns: 1fr; }
+    }
+
+    /* AMENITIES */
+    .amenities {
+      padding: 6rem 3rem;
+      background: var(--dark);
+      color: #fff;
+    }
+    .amenities .section-header h2 { color: #fff; }
+    .amenities .section-header p { color: rgba(255,255,255,0.5); }
+    .amenities-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      max-width: 1000px;
+      margin: 0 auto;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    .amenity-item {
+      padding: 2.4rem 2rem;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.07);
+      transition: background 0.25s;
+    }
+    .amenity-item:hover { background: rgba(255,255,255,0.04); }
+    .amenity-icon { font-size: 1.8rem; margin-bottom: 0.8rem; }
+    .amenity-label {
+      font-size: 0.78rem;
+      font-weight: 400;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.72);
+    }
+    @media (max-width: 900px) {
+      .amenities { padding: 4rem 1rem; }
+      .amenities-grid { grid-template-columns: repeat(2, 1fr); }
+      .amenity-item { padding: 1.8rem 1rem; }
+    }
+
+    /* CONTACT */
+    .contact {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .contact-map {
+      background-image: url('https://images.unsplash.com/photo-1582407947304-fd86f28f3131?w=900&q=80');
+      background-size: cover;
+      background-position: center;
+      min-height: 500px;
+      position: relative;
+    }
+    .contact-map::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(58,84,64,0.35);
+    }
+    .contact-map-btn {
+      position: absolute;
+      bottom: 2.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1;
+      background: var(--gold);
+      color: #fff;
+      padding: 0.75rem 2rem;
+      text-decoration: none;
+      font-size: 0.75rem;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      border-radius: 2px;
+      white-space: nowrap;
+      transition: background 0.2s;
+    }
+    .contact-map-btn:hover { background: var(--gold-light); }
+    .contact-info {
+      background: var(--pine);
+      color: #fff;
+      padding: 5rem 4rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .contact-info h2 {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 3vw, 2.8rem);
+      font-weight: 300;
+      margin-bottom: 2.5rem;
+      letter-spacing: 0.01em;
+    }
+    .contact-detail { margin-bottom: 2rem; }
+    .contact-detail-label {
+      color: var(--gold-light);
+      font-size: 0.65rem;
+      font-weight: 400;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      margin-bottom: 0.35rem;
+    }
+    .contact-detail-value {
+      font-size: 1rem;
+      color: rgba(255,255,255,0.9);
+      line-height: 1.5;
+    }
+    .contact-detail-value a {
+      color: rgba(255,255,255,0.9);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .contact-detail-value a:hover { color: var(--gold-light); }
+    @media (max-width: 900px) {
+      .contact { grid-template-columns: 1fr; }
+      .contact-map { min-height: 280px; }
+      .contact-info { padding: 3rem 2rem; }
+    }
+
+    /* FOOTER */
+    footer {
+      background: var(--dark);
+      color: rgba(255,255,255,0.4);
+      text-align: center;
+      padding: 2.5rem 2rem;
+      font-size: 0.78rem;
+      letter-spacing: 0.06em;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    footer a { color: var(--gold-light); text-decoration: none; transition: color 0.2s; }
+    footer a:hover { color: #fff; }
+
+    /* REVEAL ANIMATIONS */
+    .reveal {
+      opacity: 0;
+      transform: translateY(32px);
+      transition: opacity 0.75s ease, transform 0.75s ease;
+    }
+    .reveal.visible { opacity: 1; transform: none; }
+    .reveal-left {
+      opacity: 0;
+      transform: translateX(-32px);
+      transition: opacity 0.75s ease, transform 0.75s ease;
+    }
+    .reveal-left.visible { opacity: 1; transform: none; }
+    .reveal-right {
+      opacity: 0;
+      transform: translateX(32px);
+      transition: opacity 0.75s ease, transform 0.75s ease;
+    }
+    .reveal-right.visible { opacity: 1; transform: none; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(22px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.55; }
+      50%       { opacity: 1; }
+    }
+  </style>
 </head>
 <body>
 
-  ${buildNavbar()}
+<!-- NAVIGATION -->
+<nav id="nav">
+  <a href="#" class="nav-logo">Hotel <span>Norwood</span></a>
+  <ul class="nav-links" id="navLinks">
+    <li><a href="#rooms">Rooms</a></li>
+    <li><a href="#gallery">Gallery</a></li>
+    <li><a href="#explore">Explore</a></li>
+    <li><a href="#amenities">Amenities</a></li>
+    <li><a href="#contact" class="nav-book">Contact Us</a></li>
+  </ul>
+  <div class="nav-hamburger" id="hamburger" aria-label="Open menu" role="button" tabindex="0">
+    <span></span><span></span><span></span>
+  </div>
+</nav>
 
-  <main>
-    ${buildHero()}
-    ${buildCommitment()}
-    ${buildServices()}
-    ${buildProcess()}
-    ${buildPricing()}
-    ${buildOwnership()}
-    ${buildProactiveOffers()}
-    ${buildWhatWeAsk()}
-    ${buildContact()}
-  </main>
+<!-- HERO -->
+<section class="hero" id="home">
+  <div class="hero-bg" id="heroBg"></div>
+  <div class="hero-overlay"></div>
+  <div class="hero-content">
+    <p class="hero-eyebrow">${BUSINESS.region}</p>
+    <h1>Where the mountains<br/><em>welcome you home.</em></h1>
+    <p class="hero-tagline">${BUSINESS.near} &nbsp;&middot;&nbsp; ${BUSINESS.cityState}</p>
+    <div class="hero-ctas">
+      <a href="#rooms" class="btn-primary">View Rooms</a>
+      <a href="#contact" class="btn-ghost">Get in Touch</a>
+    </div>
+  </div>
+  <div class="hero-scroll">
+    <div class="hero-scroll-line"></div>
+    Scroll
+  </div>
+</section>
 
-  ${buildFooter(currentYear)}
+<!-- INTRO STRIP -->
+<div class="intro-strip">
+  <p>
+    Nestled in the heart of <strong>Norwood, Colorado</strong>, Hotel Norwood is your gateway
+    to the San Juan Mountains &mdash; a place where high-altitude calm meets warm hospitality,
+    and every sunrise is a reason to stay one more night.
+  </p>
+</div>
 
+<!-- ABOUT -->
+<section class="about" id="about">
+  <div class="about-img reveal-left"></div>
+  <div class="about-content reveal-right">
+    <p class="section-eyebrow">Our Story</p>
+    <h2>A retreat rooted<br/>in mountain tradition.</h2>
+    <p>
+      Hotel Norwood has long been the resting place for travelers making their way through
+      the plateau country of Southwest Colorado. Whether you&rsquo;re chasing powder, following
+      the San Juan Skyway, or simply escaping the city &mdash; you&rsquo;ve found the right place.
+    </p>
+    <p>
+      We offer clean, comfortable rooms, genuine local hospitality, and a front-row seat
+      to some of the most dramatic scenery in the American West.
+    </p>
+    <div class="about-stats">
+      <div>
+        <div class="about-stat-num">6,990<span style="font-size:1.1rem">ft</span></div>
+        <div class="about-stat-label">Elevation</div>
+      </div>
+      <div>
+        <div class="about-stat-num">35<span style="font-size:1.1rem">mi</span></div>
+        <div class="about-stat-label">To Telluride</div>
+      </div>
+      <div>
+        <div class="about-stat-num">4</div>
+        <div class="about-stat-label">Seasons</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ROOMS -->
+<section class="rooms" id="rooms">
+  <div class="section-header reveal">
+    <p class="section-eyebrow">Accommodations</p>
+    <h2>Rest well. Wake to mountains.</h2>
+    <p>Three room types, each thoughtfully appointed with your comfort in mind.</p>
+  </div>
+  <div class="rooms-grid">
+    ${ROOMS.map((r, i) => `
+    <div class="room-card reveal" style="transition-delay:${i * 0.12}s">
+      <img class="room-card-img" src="${r.img}" alt="${r.name}" loading="lazy"/>
+      <div class="room-card-info">
+        <div class="room-card-name">${r.name}</div>
+        <div class="room-card-price">From ${r.price}&thinsp;/&thinsp;night</div>
+        <div class="room-card-features">
+          ${r.features.map(f => `<span class="room-feature-tag">${f}</span>`).join("")}
+        </div>
+        <div class="room-card-desc">${r.desc}</div>
+      </div>
+    </div>`).join("")}
+  </div>
+</section>
+
+<!-- PARALLAX 1 -->
+<div class="parallax-divider" style="background-image:url('https://images.unsplash.com/photo-1486870591958-9b9d0d1dda99?w=1600&q=80')">
+  <div class="parallax-quote reveal">
+    <p>&ldquo;Some places speak to you before you&rsquo;ve even arrived.&rdquo;</p>
+    <cite>${BUSINESS.region}</cite>
+  </div>
+</div>
+
+<!-- GALLERY -->
+<section class="gallery" id="gallery">
+  <div class="section-header reveal">
+    <p class="section-eyebrow" style="color:rgba(255,255,255,0.45)">Photo Gallery</p>
+    <h2>Life at elevation.</h2>
+    <p>A visual story of the landscape, the light, and the moments in between.</p>
+  </div>
+  <div class="gallery-grid">
+    ${GALLERY.map((src, i) => `
+    <div class="gallery-item reveal" style="transition-delay:${(i % 4) * 0.08}s">
+      <img src="${src}" alt="Gallery photo ${i + 1}" loading="lazy"/>
+    </div>`).join("")}
+  </div>
+</section>
+
+<!-- NATURE STRIP -->
+<div class="nature-strip">
+  ${NATURE.map((src, i) => `
+  <div class="nature-strip-item">
+    <img src="${src}" alt="Colorado landscape ${i + 1}" loading="lazy"/>
+  </div>`).join("")}
+</div>
+
+<!-- ATTRACTIONS -->
+<section class="attractions" id="explore">
+  <div class="section-header reveal">
+    <p class="section-eyebrow">Explore the Region</p>
+    <h2>Adventure is right outside.</h2>
+    <p>Norwood sits at the crossroads of some of Colorado&rsquo;s most celebrated destinations.</p>
+  </div>
+  <div class="attractions-grid">
+    ${ATTRACTIONS.map((a, i) => `
+    <div class="attraction-card reveal" style="transition-delay:${i * 0.1}s">
+      <div class="attraction-icon">${a.icon}</div>
+      <div class="attraction-name">${a.name}</div>
+      <div class="attraction-dist">${a.dist}</div>
+      <p class="attraction-desc">${a.desc}</p>
+    </div>`).join("")}
+  </div>
+</section>
+
+<!-- PARALLAX 2 -->
+<div class="parallax-divider" style="background-image:url('https://images.unsplash.com/photo-1542202229-7d93c33f5d07?w=1600&q=80')">
+  <div class="parallax-quote reveal">
+    <p>&ldquo;The mountains are calling<br/>and I must go.&rdquo;</p>
+    <cite>&mdash; John Muir</cite>
+  </div>
+</div>
+
+<!-- AMENITIES -->
+<section class="amenities" id="amenities">
+  <div class="section-header reveal">
+    <p class="section-eyebrow" style="color:rgba(255,255,255,0.45)">What&rsquo;s Included</p>
+    <h2>Everything you need.<br/>Nothing you don&rsquo;t.</h2>
+    <p>Thoughtful amenities to make your stay as comfortable as the view.</p>
+  </div>
+  <div class="amenities-grid">
+    ${AMENITIES.map((a, i) => `
+    <div class="amenity-item reveal" style="transition-delay:${(i % 4) * 0.08}s">
+      <div class="amenity-icon">${a.icon}</div>
+      <div class="amenity-label">${a.label}</div>
+    </div>`).join("")}
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section class="contact" id="contact">
+  <div class="contact-map">
+    <a href="${BUSINESS.mapsUrl}" target="_blank" rel="noopener" class="contact-map-btn">
+      Open in Maps &nearr;
+    </a>
+  </div>
+  <div class="contact-info reveal-right">
+    <p class="section-eyebrow">Find Us</p>
+    <h2>We&rsquo;d love to<br/>have you.</h2>
+    <div class="contact-detail">
+      <div class="contact-detail-label">Address</div>
+      <div class="contact-detail-value">
+        <a href="${BUSINESS.mapsUrl}" target="_blank" rel="noopener">
+          ${BUSINESS.address}<br/>${BUSINESS.cityState}
+        </a>
+      </div>
+    </div>
+    <div class="contact-detail">
+      <div class="contact-detail-label">Phone</div>
+      <div class="contact-detail-value">
+        <a href="${BUSINESS.phoneHref}">${BUSINESS.phone}</a>
+      </div>
+    </div>
+    <div class="contact-detail">
+      <div class="contact-detail-label">Email</div>
+      <div class="contact-detail-value">
+        <a href="mailto:${BUSINESS.email}">${BUSINESS.email}</a>
+      </div>
+    </div>
+    <div class="contact-detail">
+      <div class="contact-detail-label">Near</div>
+      <div class="contact-detail-value">${BUSINESS.near}</div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p>&copy; ${new Date().getFullYear()} ${BUSINESS.name}
+  &nbsp;&middot;&nbsp; ${BUSINESS.address}, ${BUSINESS.cityState}
+  &nbsp;&middot;&nbsp; <a href="${BUSINESS.phoneHref}">${BUSINESS.phone}</a>
+  &nbsp;&middot;&nbsp; <a href="mailto:${BUSINESS.email}">${BUSINESS.email}</a></p>
+</footer>
+
+<script>
+  // Navbar scroll
+  const nav = document.getElementById('nav');
+  window.addEventListener('scroll', () => {
+    nav.classList.toggle('scrolled', window.scrollY > 60);
+  }, { passive: true });
+
+  // Hero bg scale-in
+  setTimeout(() => document.getElementById('heroBg').classList.add('loaded'), 80);
+
+  // Mobile hamburger
+  const hamburger = document.getElementById('hamburger');
+  const navLinks  = document.getElementById('navLinks');
+  hamburger.addEventListener('click', () => navLinks.classList.toggle('open'));
+  hamburger.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') navLinks.classList.toggle('open');
+  });
+  navLinks.querySelectorAll('a').forEach(a => {
+    a.addEventListener('click', () => navLinks.classList.remove('open'));
+  });
+
+  // Scroll-reveal
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+  document.querySelectorAll('.reveal, .reveal-left, .reveal-right').forEach(el => io.observe(el));
+</script>
 </body>
 </html>`;
-};
-
-// =============================================================================
-// HTTP handler — single responsibility: serve the page on every request
-// =============================================================================
 
 const handleRequest = (_req: Request): Response =>
   new Response(buildPage(), {
     headers: { "Content-Type": "text/html; charset=utf-8" },
   });
 
-// =============================================================================
-// Server — entry point
-// =============================================================================
-
-Deno.serve(SERVER_CONFIG, handleRequest);
+Deno.serve({ port: 8000 }, handleRequest);
